@@ -471,6 +471,15 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
     const next = Math.round(Math.min(max, Math.max(min, v + dir * step)) * 1000) / 1000;
     this.call(r.item.entity.split('.')[0], 'set_value', { entity_id: r.item.entity, value: next });
   }
+  /** Messwert lesbar: Anzeigegenauigkeit aus HA, sonst 0–2 Nachkommastellen je nach Größe. */
+  private reading(id: string, state: string, unit: string) {
+    const v = Number(state);
+    if (state === '' || !Number.isFinite(v)) return `${state}${unit ? ' ' + unit : ''}`;
+    const set = (this.data as any)?.entities?.[id]?.display_precision;
+    const digits = typeof set === 'number' ? set : Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2;
+    const text = v.toLocaleString('de-DE', { minimumFractionDigits: typeof set === 'number' ? set : 0, maximumFractionDigits: digits });
+    return `${text}${unit ? ' ' + unit : ''}`;
+  }
   update() {
     if (!this.card || !this.data) return;
     const live = connected(this.data);
@@ -482,7 +491,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const on = e?.state === 'on' || e?.state === 'unlocked' || e?.state === 'open';
       r.row.classList.toggle('on', ok && on);
       r.row.classList.toggle('unavailable', !ok);
-      if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : on ? 'An' : 'Aus') : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : `${e!.state}${unit ? ' ' + unit : ''}`.replace('.', ','));
+      if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : on ? 'An' : 'Aus') : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));
       if (r.control) { r.control.classList.toggle('on', on); r.control.setAttribute('aria-pressed', String(on)); r.control.disabled = !live || !ok; }
       if (r.value) {
         const v = num(e?.state);

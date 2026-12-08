@@ -126,7 +126,7 @@ flatwhite-coffee-card, .media-card { min-height: 380px; }
 .bento > flatwhite-dishwasher-card { order: 7; } .bento > flatwhite-tesla-card { order: 8; } .bento > flatwhite-vacuum-card { order: 9; }
 .bento > flatwhite-camera-card { order: 10; grid-column: 1 / -1; }
 .bento > flatwhite-energy-card { order: 10; grid-column: 1 / -1; }
-.bento > flatwhite-door-card { order: 3; } .bento > flatwhite-boiler-card { order: 7; } .bento > flatwhite-appliances-card { order: 8; } .bento > flatwhite-controls-card { order: 9; }
+.bento > flatwhite-door-card { order: 3; } .bento > flatwhite-boiler-card { order: 7; } .bento > flatwhite-appliances-card { order: 8; } .bento > flatwhite-controls-card { order: 9; } .bento > flatwhite-embed-card { order: 6; }
 .bento > .glances { order: 11; }
 /* The printer is a fourth appliance. With four, the appliance row is four across on a wide screen and
  * two-by-two otherwise (dishwasher + car, vacuum + printer), so no card is ever left alone on a row. */

@@ -55,6 +55,14 @@ controls:
       - entity: input_number.bad_wunschtemperatur
       - entity: switch.kuhlschrank
         confirm: true
+cards:                 # beliebige HA-Karte einbetten
+  - room: wohnzimmer
+    title: Fernbedienung
+    icon: mdi:remote-tv
+    card:
+      type: custom:philips-tv-remote
+      entity: media_player.fernseher
+      remote: remote.fernseher
 climate:
   - entity: climate.wohnzimmer
     name: Wohnzimmer

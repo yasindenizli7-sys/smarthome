@@ -1,4 +1,4 @@
-import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteControlsCard} from './extras';
+import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteControlsCard,FlatwhiteEmbedCard} from './extras';
 import {FlatwhiteCoffeeCard} from './coffee';
 import {FlatwhiteHomeCard} from './home';
 import {FlatwhiteTeslaCard} from './tesla';
@@ -18,6 +18,7 @@ if(!customElements.get('flatwhite-boiler-card'))customElements.define('flatwhite
 if(!customElements.get('flatwhite-door-card'))customElements.define('flatwhite-door-card',FlatwhiteDoorCard);
 if(!customElements.get('flatwhite-appliances-card'))customElements.define('flatwhite-appliances-card',FlatwhiteAppliancesCard);
 if(!customElements.get('flatwhite-controls-card'))customElements.define('flatwhite-controls-card',FlatwhiteControlsCard);
+if(!customElements.get('flatwhite-embed-card'))customElements.define('flatwhite-embed-card',FlatwhiteEmbedCard);
 if(!customElements.get('flatwhite-tv-card'))customElements.define('flatwhite-tv-card',FlatwhiteTvCard);
 if(!customElements.get('flatwhite-dishwasher-card'))customElements.define('flatwhite-dishwasher-card',FlatwhiteDishwasherCard);
 if(!customElements.get('flatwhite-printer-card'))customElements.define('flatwhite-printer-card',FlatwhitePrinterCard);

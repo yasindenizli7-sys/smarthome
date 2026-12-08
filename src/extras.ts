@@ -501,3 +501,50 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
     }
   }
 }
+
+/* ───────────────────────── Eingebettete Home-Assistant-Karte ───────────────────────── */
+
+export interface EmbedConfig { title?: string; icon?: string; card: Record<string, any>; }
+
+export class FlatwhiteEmbedCard extends ExtraCard<EmbedConfig> {
+  private inner?: any;
+  private host?: HTMLElement;
+  private token = 0;
+  setConfig(config: EmbedConfig) {
+    if (!config?.card?.type) throw new Error('Bitte unter „card:“ eine Karte mit „type:“ angeben.');
+    this.config = { ...config };
+    this.build();
+  }
+  private build() {
+    const card = this.frame('embed');
+    if (this.config.title) {
+      const head = el('header');
+      const glyph = el('div', 'badge'); glyph.append(icon(this.config.icon || 'mdi:view-dashboard-outline'));
+      const titles = el('div', 'titles'); titles.append(el('h2', 'title', this.config.title));
+      head.append(glyph, titles); card.append(head);
+    }
+    this.host = el('div', 'embed-host');
+    card.append(this.host);
+    void this.create(++this.token);
+  }
+  private async create(token: number) {
+    const conf = this.config.card; const type = String(conf.type);
+    let element: any;
+    try {
+      const helpers = await (window as any).loadCardHelpers?.();
+      if (helpers?.createCardElement) element = helpers.createCardElement(conf);
+      else {
+        const tag = type.startsWith('custom:') ? type.slice(7) : `hui-${type}-card`;
+        await Promise.race([customElements.whenDefined(tag), new Promise(r => setTimeout(r, 5000))]);
+        element = document.createElement(tag); element.setConfig?.(conf);
+      }
+    } catch (err) {
+      element = el('div', 'embed-error', `Karte „${type}“ konnte nicht geladen werden.`);
+    }
+    if (token !== this.token || !this.host) return;
+    this.inner = element;
+    if (this.data && element) element.hass = this.data;
+    this.host.replaceChildren(element);
+  }
+  update() { if (this.inner && this.data) this.inner.hass = this.data; }
+}

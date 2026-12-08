@@ -107,3 +107,8 @@ header { display: flex; align-items: center; gap: 13px; }
 .stepper.small .step-value { min-width: 54px; text-align: center; font-size: 14px; }
 .ctl-select { font: inherit; font-size: 13px; color: var(--fg); background: var(--raised); border: 0; border-radius: 12px; padding: 7px 10px; max-width: 45%; }
 .ctl .app-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Eingebettete Karten */
+.embed-host { min-width: 0; display: flex; justify-content: center; }
+.embed-host > * { width: 100%; --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; --primary-text-color: var(--fg); --secondary-text-color: var(--muted); --secondary-background-color: var(--well); }
+.embed-error { color: var(--muted); font-size: 13px; padding: 12px; }

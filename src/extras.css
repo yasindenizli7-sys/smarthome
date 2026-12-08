@@ -112,3 +112,6 @@ header { display: flex; align-items: center; gap: 13px; }
 .embed-host { min-width: 0; display: flex; justify-content: center; }
 .embed-host > * { width: 100%; --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none; --ha-card-border-width: 0; --primary-text-color: var(--fg); --secondary-text-color: var(--muted); --secondary-background-color: var(--well); }
 .embed-error { color: var(--muted); font-size: 13px; padding: 12px; }
+
+.ctl-press { padding: 9px 14px; font-size: 13px; flex: none; }
+.ctl.done .app-state { color: var(--ok); font-weight: 650; }

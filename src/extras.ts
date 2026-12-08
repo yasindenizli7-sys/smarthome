@@ -255,6 +255,17 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     }
   }
 }
+/** Zeitpunkt in Vergangenheit oder Zukunft lesbar machen. */
+function when(d: Date) {
+  if (d.getTime() <= Date.now() + 60000) return relative(d);
+  const mins = Math.round((d.getTime() - Date.now()) / 60000);
+  if (mins < 60) return `in ${mins} Min.`;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  if (d.getTime() < today.getTime() + 86400000) return `heute ${time}`;
+  if (d.getTime() < today.getTime() + 2 * 86400000) return `morgen ${time}`;
+  return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' }) + ` ${time}`;
+}
 function relative(d: Date) {
   const mins = Math.round((Date.now() - d.getTime()) / 60000);
   if (mins < 60) return `vor ${mins} Min.`;
@@ -387,6 +398,8 @@ export interface ControlItem {
   confirm?: boolean;
   /** nur anzeigen, nicht schalten */
   readonly?: boolean;
+  /** Beschriftung der Taste bei button/script/scene */
+  action?: string;
 }
 export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[]; }
 
@@ -394,7 +407,8 @@ type ControlRow = { item: ControlItem; row: HTMLElement; state: HTMLElement; con
 const TOGGLE = new Set(['switch', 'input_boolean', 'light', 'fan', 'automation', 'siren', 'lock']);
 const NUMBER = new Set(['number', 'input_number']);
 const SELECT = new Set(['select', 'input_select']);
-const DEFAULT_ICON: Record<string, string> = { switch: 'mdi:toggle-switch-outline', input_boolean: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb-outline', automation: 'mdi:robot-outline', number: 'mdi:tune-variant', input_number: 'mdi:tune-variant', select: 'mdi:format-list-bulleted', input_select: 'mdi:format-list-bulleted', lock: 'mdi:lock-outline', siren: 'mdi:alarm-light-outline', fan: 'mdi:fan', sensor: 'mdi:information-outline', binary_sensor: 'mdi:information-outline' };
+const PRESS = new Set(['button', 'input_button', 'script', 'scene']);
+const DEFAULT_ICON: Record<string, string> = { switch: 'mdi:toggle-switch-outline', input_boolean: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb-outline', automation: 'mdi:robot-outline', number: 'mdi:tune-variant', input_number: 'mdi:tune-variant', select: 'mdi:format-list-bulleted', input_select: 'mdi:format-list-bulleted', lock: 'mdi:lock-outline', siren: 'mdi:alarm-light-outline', button: 'mdi:gesture-tap-button', input_button: 'mdi:gesture-tap-button', script: 'mdi:script-text-outline', scene: 'mdi:palette-outline', fan: 'mdi:fan', sensor: 'mdi:information-outline', binary_sensor: 'mdi:information-outline' };
 
 export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
   private rows: ControlRow[] = [];
@@ -442,6 +456,10 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         r.up = button('Mehr', 'mdi:plus', () => this.nudge(r, 1), 'round');
         r.value = el('span', 'step-value');
         step.append(r.down, r.value, r.up); row.append(step);
+      } else if (PRESS.has(domain) && !item.readonly) {
+        const b = el('button', 'secondary ctl-press', item.action || 'Los'); b.type = 'button';
+        b.addEventListener('click', () => this.toggle(r));
+        r.control = b; row.append(b);
       } else if (SELECT.has(domain) && !item.readonly) {
         const s = el('select', 'ctl-select');
         s.addEventListener('change', () => this.call(domain, 'select_option', { entity_id: item.entity, option: s.value }));
@@ -462,6 +480,13 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       return;
     }
     r.armed = 0; r.row.classList.remove('armed'); if (r.timer) clearTimeout(r.timer);
+    if (PRESS.has(domain)) {
+      if (domain === 'scene' || domain === 'script') this.call(domain, 'turn_on', { entity_id: id });
+      else this.call(domain, 'press', { entity_id: id });
+      r.row.classList.add('done'); setText(r.state, 'Ausgeführt ✓');
+      r.timer = setTimeout(() => { r.row.classList.remove('done'); this.update(); }, 2500);
+      return;
+    }
     if (domain === 'lock') this.call('lock', this.e(id)?.state === 'locked' ? 'unlock' : 'lock', { entity_id: id });
     else this.call('homeassistant', 'toggle', { entity_id: id });
   }
@@ -473,6 +498,11 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
   }
   /** Messwert lesbar: Anzeigegenauigkeit aus HA, sonst 0–2 Nachkommastellen je nach Größe. */
   private reading(id: string, state: string, unit: string) {
+    const e = this.e(id);
+    if (e?.attributes.device_class === 'timestamp' || /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(state)) {
+      const d = new Date(state);
+      if (!Number.isNaN(d.getTime())) return when(d);
+    }
     const v = Number(state);
     if (state === '' || !Number.isFinite(v)) return `${state}${unit ? ' ' + unit : ''}`;
     const set = (this.data as any)?.entities?.[id]?.display_precision;
@@ -491,6 +521,13 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const on = e?.state === 'on' || e?.state === 'unlocked' || e?.state === 'open';
       r.row.classList.toggle('on', ok && on);
       r.row.classList.toggle('unavailable', !ok);
+      if (PRESS.has(domain)) {
+        const usable = !!e && e.state !== 'unavailable';
+        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : domain === 'script' && e!.state === 'on' ? 'Läuft …' : '');
+        r.row.classList.toggle('unavailable', !usable);
+        if (r.control) (r.control as HTMLButtonElement).disabled = !live || !usable;
+        continue;
+      }
       if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : on ? 'An' : 'Aus') : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));
       if (r.control) { r.control.classList.toggle('on', on); r.control.setAttribute('aria-pressed', String(on)); r.control.disabled = !live || !ok; }
       if (r.value) {

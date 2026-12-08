@@ -594,3 +594,134 @@ export class FlatwhiteEmbedCard extends ExtraCard<EmbedConfig> {
   }
   update() { if (this.inner && this.data) this.inner.hass = this.data; }
 }
+
+/* ───────────────────────── Spotify (Playlisten + Songs über Spotcast) ───────────────────────── */
+
+export interface SpotifyConfig { title?: string; device: string; script?: string; }
+interface SpImg { url: string; }
+interface SpPlaylist { name: string; uri?: string; id?: string; external_urls?: { spotify?: string }; images?: SpImg[]; }
+interface SpTrack { name: string; uri: string; artists?: { name: string }[]; album?: { images?: SpImg[] }; }
+
+const spId = (p: SpPlaylist) => p.id || (p.uri ? p.uri.split(':').pop() : (p.external_urls?.spotify || '').split('/').pop()?.split('?')[0]) || '';
+const spUri = (p: SpPlaylist) => p.uri || (spId(p) ? 'spotify:playlist:' + spId(p) : '');
+const img = (arr?: SpImg[], small = false) => !arr || !arr.length ? '' : (small ? arr[arr.length - 1] : arr[0]).url;
+
+export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
+  private playlists: SpPlaylist[] = [];
+  private loaded = false;
+  private view: 'grid' | 'tracks' = 'grid';
+  private current?: SpPlaylist;
+  private tracks: SpTrack[] = [];
+  private body?: HTMLElement;
+  private playingUri?: string;
+
+  setConfig(config: SpotifyConfig) {
+    if (!config?.device) throw new Error('Bitte „device:“ (Spotcast-Media-Player) angeben.');
+    this.config = { ...config };
+    this.build();
+  }
+  private build() {
+    const card = this.frame('spotify');
+    const head = el('header');
+    const glyph = el('div', 'badge'); glyph.append(icon('mdi:spotify'));
+    const titles = el('div', 'titles'); titles.append(el('h2', 'title', this.config.title || 'Musik'));
+    head.append(glyph, titles);
+    this.body = el('div', 'sp-body');
+    card.append(head, this.body);
+    this.renderLoading();
+  }
+  private renderLoading() { if (this.body) this.body.replaceChildren(el('div', 'sp-hint', 'Lade Playlisten …')); }
+
+  update() {
+    if (!this.data) return;
+    if (!this.loaded) { this.loaded = true; void this.loadPlaylists(); }
+    this.markPlaying();
+  }
+  private nowUri() {
+    const d = this.e(this.config.device);
+    return (d?.attributes.media_content_id as string) || undefined;
+  }
+  private markPlaying() {
+    const u = this.nowUri();
+    if (u === this.playingUri) return;
+    this.playingUri = u;
+    if (this.view === 'tracks') this.body?.querySelectorAll('.sp-track').forEach((r) => {
+      r.classList.toggle('playing', (r as HTMLElement).dataset.uri === u);
+    });
+  }
+  private async ws<T>(type: string, extra: Record<string, unknown> = {}): Promise<T | undefined> {
+    try { return await (this.data?.callWS?.({ type, ...extra })) as T; }
+    catch { emitError(this, 'Spotify konnte nicht geladen werden. Läuft Spotcast?'); return undefined; }
+  }
+  private async loadPlaylists() {
+    const r = await this.ws<{ playlists: SpPlaylist[] }>('spotcast/playlists');
+    this.playlists = r?.playlists?.filter((p, i, a) => a.findIndex((q) => spUri(q) === spUri(p)) === i) || [];
+    if (this.view === 'grid') this.renderGrid();
+  }
+  private renderGrid() {
+    if (!this.body) return;
+    this.view = 'grid'; this.current = undefined;
+    const grid = el('div', 'sp-grid');
+    const liked = el('button', 'sp-tile sp-liked'); liked.type = 'button';
+    const li = el('div', 'sp-cover sp-cover-liked'); li.append(icon('mdi:heart'));
+    liked.append(li, el('div', 'sp-name', 'Lieblingssongs'));
+    liked.addEventListener('click', () => this.playLiked());
+    grid.append(liked);
+    for (const p of this.playlists) {
+      const t = el('button', 'sp-tile'); t.type = 'button';
+      const cover = el('div', 'sp-cover');
+      const u = img(p.images); if (u) (cover.style.backgroundImage = `url("${u}")`);
+      t.append(cover, el('div', 'sp-name', p.name));
+      t.addEventListener('click', () => this.openPlaylist(p));
+      grid.append(t);
+    }
+    this.body.replaceChildren(grid);
+  }
+  private openPlaylist(p: SpPlaylist) {
+    this.current = p; this.view = 'tracks'; this.tracks = [];
+    // Ersten Song / Playlist sofort starten (TV an + App + Wiedergabe)
+    if (this.config.script) this.call('script', 'turn_on', { entity_id: this.config.script, variables: { spotify_uri: spUri(p) } });
+    else this.call('spotcast', 'play_media', { spotify_uri: spUri(p), media_player: { entity_id: this.config.device } });
+    this.renderTracks(true);
+    void this.loadTracks(p);
+  }
+  private async loadTracks(p: SpPlaylist) {
+    const r = await this.ws<{ tracks: SpTrack[] }>('spotcast/tracks', { playlist_id: spId(p) });
+    if (this.current !== p) return;
+    this.tracks = r?.tracks || [];
+    this.renderTracks(false);
+  }
+  private renderTracks(loading: boolean) {
+    if (!this.body || !this.current) return;
+    const wrap = el('div', 'sp-tracks-wrap');
+    const bar = el('div', 'sp-bar');
+    const back = button('Zurück', 'mdi:chevron-left', () => this.renderGrid(), 'sp-back');
+    const name = el('div', 'sp-pl-name', this.current.name);
+    bar.append(back, name); wrap.append(bar);
+    if (loading && !this.tracks.length) { wrap.append(el('div', 'sp-hint', 'Starte Wiedergabe … lade Songs …')); }
+    else if (!this.tracks.length) { wrap.append(el('div', 'sp-hint', 'Keine Songs gefunden.')); }
+    else {
+      const list = el('div', 'sp-track-list');
+      for (const t of this.tracks) {
+        const row = el('button', 'sp-track'); row.type = 'button'; (row as any).dataset.uri = t.uri;
+        const th = el('div', 'sp-thumb'); const tu = img(t.album?.images, true); if (tu) th.style.backgroundImage = `url("${tu}")`;
+        const meta = el('div', 'sp-track-meta');
+        meta.append(el('div', 'sp-track-title', t.name), el('div', 'sp-track-artist', (t.artists || []).map((a) => a.name).join(', ')));
+        const eq = el('div', 'sp-eq'); eq.append(el('span'), el('span'), el('span'));
+        row.append(th, meta, eq);
+        row.addEventListener('click', () => this.playTrack(t));
+        list.append(row);
+      }
+      wrap.append(list);
+    }
+    this.body.replaceChildren(wrap);
+    this.playingUri = undefined; this.markPlaying();
+  }
+  private playTrack(t: SpTrack) {
+    this.call('spotcast', 'play_media', { spotify_uri: t.uri, media_player: { entity_id: this.config.device } });
+  }
+  private playLiked() {
+    if (this.config.script) this.call('script', 'turn_on', { entity_id: this.config.script, variables: {} });
+    else this.call('spotcast', 'play_liked_songs', { media_player: { entity_id: this.config.device } });
+  }
+}

@@ -115,3 +115,31 @@ header { display: flex; align-items: center; gap: 13px; }
 
 .ctl-press { padding: 9px 14px; font-size: 13px; flex: none; }
 .ctl.done .app-state { color: var(--ok); font-weight: 650; }
+
+/* Spotify-Karte */
+.sp-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.sp-hint { color: var(--muted); font-size: 14px; padding: 18px 4px; }
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px; }
+.sp-tile { display: flex; flex-direction: column; gap: 7px; background: none; text-align: left; padding: 0; }
+.sp-tile:active { transform: scale(.97); }
+.sp-cover { width: 100%; aspect-ratio: 1; border-radius: 14px; background: var(--well) center/cover no-repeat; box-shadow: 0 6px 18px -8px rgba(0,0,0,.45); }
+.sp-cover-liked { display: grid; place-items: center; background: linear-gradient(135deg, #4aa3ff, #a24bff); }
+.sp-cover-liked ha-icon { --mdc-icon-size: 40px; color: #fff; }
+.sp-name { font-size: 13px; font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sp-bar { display: flex; align-items: center; gap: 10px; }
+.sp-back { background: var(--well); color: var(--fg); }
+.sp-pl-name { font-size: 17px; font-weight: 700; letter-spacing: -.02em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-track-list { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.sp-track { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; background: none; text-align: left; }
+.sp-track:active { transform: scale(.98); }
+.sp-track.playing { background: color-mix(in srgb, var(--ok) 20%, transparent); }
+.sp-thumb { width: 44px; height: 44px; border-radius: 9px; background: var(--well) center/cover no-repeat; flex: none; }
+.sp-track-meta { flex: 1; min-width: 0; }
+.sp-track-title { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-track.playing .sp-track-title { color: var(--ok); }
+.sp-track-artist { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-eq { display: none; gap: 2px; align-items: flex-end; height: 16px; flex: none; }
+.sp-track.playing .sp-eq { display: flex; }
+.sp-eq span { width: 3px; height: 100%; background: var(--ok); border-radius: 2px; animation: sp-eq 1s ease-in-out infinite; }
+.sp-eq span:nth-child(2) { animation-delay: .2s; } .sp-eq span:nth-child(3) { animation-delay: .4s; }
+@keyframes sp-eq { 0%,100% { height: 35%; } 50% { height: 100%; } }

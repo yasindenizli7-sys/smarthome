@@ -1,0 +1,546 @@
+:host { display: block; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled, input:disabled { cursor: default; opacity: .42; }
+ha-icon { --mdc-icon-size: 22px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* ---------- Page and backdrop ---------- */
+.home {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100dvh - 56px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 28px;
+  padding: 28px 32px 28px 22px;
+  color: var(--fg);
+  --ha-card-border-width: 0;
+}
+.backdrop { position: absolute; inset: 0; z-index: -1; background: #8d8a86; }
+.backdrop-view { position: sticky; top: 0; height: min(100dvh, 100%); overflow: hidden; }
+.backdrop-view > * { position: absolute; inset: 0; opacity: 0; }
+.home.bd-sky .bd-sky-layer, .home.bd-stone .bd-stone-layer, .home.bd-coffee .bd-coffee-layer { opacity: 1; }
+.bd-sky-layer {
+  background:
+    radial-gradient(58% 64% at 12% 14%, var(--c1) 0%, transparent 70%),
+    radial-gradient(52% 60% at 88% 10%, var(--c2) 0%, transparent 70%),
+    radial-gradient(64% 70% at 84% 92%, var(--c3) 0%, transparent 72%),
+    radial-gradient(56% 60% at 8% 96%, var(--c4) 0%, transparent 70%),
+    var(--c0);
+}
+.bd-stone-layer { background: radial-gradient(90% 70% at 30% 0%, #f4f1ec 0%, transparent 60%), radial-gradient(80% 80% at 100% 100%, #a39d94 0%, transparent 70%), linear-gradient(160deg, #dcd7cf, #b9b3aa); }
+.dark .bd-stone-layer { background: radial-gradient(90% 70% at 30% 0%, #4d443d 0%, transparent 60%), radial-gradient(80% 80% at 100% 100%, #110d0b 0%, transparent 70%), linear-gradient(160deg, #2e2824, #191512); }
+/* Coffee: latte by day, espresso with a crema glow by night. */
+.bd-coffee-layer { background: radial-gradient(75% 60% at 18% 0%, #fbf1e4 0%, transparent 62%), radial-gradient(60% 55% at 92% 100%, #b98a62 0%, transparent 70%), linear-gradient(165deg, #e6d3bc, #c9a585); }
+.dark .bd-coffee-layer { background: radial-gradient(70% 55% at 20% 0%, rgba(201, 142, 84, .42) 0%, transparent 62%), radial-gradient(65% 60% at 95% 100%, #4a2a1b 0%, transparent 70%), radial-gradient(50% 45% at 70% 35%, rgba(120, 70, 40, .35) 0%, transparent 70%), linear-gradient(165deg, #2d1e16, #130c08); }
+.scrim { opacity: 1 !important; background: linear-gradient(180deg, rgba(250, 248, 244, .34) 0%, rgba(250, 248, 244, .08) 34%, rgba(250, 248, 244, 0) 100%); }
+.dark .scrim { background: linear-gradient(180deg, rgba(14, 9, 6, .5) 0%, rgba(14, 9, 6, .28) 40%, rgba(14, 9, 6, .38) 100%); }
+
+/* ---------- Shared glass for shell elements (same recipe as glass.css) ---------- */
+.rail, .dock, .media-card, .rooms-card, .light-tile, .glance, .empty-room, .weather-compact {
+  position: relative;
+  isolation: isolate;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(26px) saturate(190%) brightness(1.04);
+  border: 0;
+  box-shadow:
+    inset 0 0 0 1px var(--rim-low),
+    inset calc(var(--sx, 0) * 2.5px) calc(var(--sy, 1) * 2.5px) 2px -1px var(--bevel-hi),
+    inset calc(var(--sx, 0) * -3px) calc(var(--sy, 1) * -3px) 6px -2px var(--bevel-lo),
+    inset 0 0 26px var(--thick),
+    calc(var(--sx, 0) * 4px) calc(var(--sy, 1) * 4px + 3px) 8px -2px var(--contact),
+    calc(var(--sx, 0) * 16px) calc(var(--sy, 1) * 16px + 12px) 26px -10px var(--contact),
+    calc(var(--sx, 0) * 34px) calc(var(--sy, 1) * 34px + 30px) 70px -20px var(--drop);
+}
+.rail::before, .dock::before, .media-card::before, .rooms-card::before, .light-tile::before, .glance::before, .empty-room::before, .weather-compact::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.6px; pointer-events: none; z-index: 3;
+  background: conic-gradient(from calc(var(--ang, 315deg) - 90deg),
+    var(--rim-low) 0deg, var(--rim) 62deg, var(--rim) 118deg, var(--rim-low) 175deg,
+    transparent 215deg, var(--rim-low) 290deg, var(--rim-soft) 330deg, var(--rim-low) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.rail::after, .dock::after, .media-card::after, .rooms-card::after, .light-tile::after, .glance::after, .empty-room::after, .weather-compact::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: radial-gradient(360px circle at var(--px, 20%) var(--py, -30%), var(--spec) 0%, transparent 60%), linear-gradient(180deg, var(--sheen) 0%, transparent 34%);
+  mix-blend-mode: normal;
+}
+.rail > *, .dock > *, .media-card > *, .rooms-card > *, .light-tile > *, .glance > *, .empty-room > *, .weather-compact > * { position: relative; z-index: 1; }
+
+/* Depth: panels are slabs that lean toward the pointer and sink when pressed. */
+.tiltable { transform: translateZ(0) scale(var(--press, 1)); }
+.tiltable.pressed { --press: .978; }
+.dock, .rail { box-shadow: inset 0 0 0 1px var(--rim-low), inset 0 0 22px var(--thick), calc(var(--sx, 0) * 4px) calc(var(--sy, 1) * 4px + 3px) 8px -2px var(--contact), calc(var(--sx, 0) * 30px) calc(var(--sy, 1) * 30px + 26px) 60px -16px var(--drop); }
+
+/* ---------- Rail (appearance + backdrop) ---------- */
+.rail { position: sticky; top: 24px; align-self: start; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 9px; border-radius: 999px; }
+.rail-divider { width: 22px; height: 1px; background: var(--rim-low); margin: 2px 0; }
+.theme-button {
+  width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: var(--well); box-shadow: inset 0 1px 0 var(--rim-soft), inset 0 0 0 1px var(--rim-low);
+}
+@media (hover: hover) { .theme-button:hover { background: var(--well-hover); } }
+.swatch {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; background-size: cover; background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45), 0 2px 6px rgba(0, 0, 0, .18);
+}
+.swatch.selected { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), 0 0 0 2.5px var(--glass-strong), 0 0 0 4.5px var(--fg); }
+.swatch-sky { background: radial-gradient(70% 70% at 20% 20%, #9be7ff, transparent 70%), radial-gradient(70% 70% at 90% 90%, #ff8fb1, transparent 70%), #7b5cff; }
+.swatch-stone { background: linear-gradient(160deg, #e7e3dc, #a8a299); }
+.dark .swatch-stone { background: linear-gradient(160deg, #5a514a, #1f1a16); }
+.swatch-coffee { background: radial-gradient(70% 70% at 30% 20%, #fbf1e4, transparent 70%), linear-gradient(160deg, #d8bfa2, #a87d58); }
+.dark .swatch-coffee { background: radial-gradient(70% 70% at 30% 20%, rgba(214, 156, 96, .8), transparent 70%), linear-gradient(160deg, #4a2f20, #160d09); }
+
+/* ---------- Main and header ---------- */
+main { min-width: 0; width: 100%; max-width: 1480px; display: flex; flex-direction: column; container-type: inline-size; }
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin: 4px 4px 26px; }
+.date { font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+h1 { font-size: 40px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; margin: 0; text-wrap: balance; }
+.summary { color: var(--muted); font-size: 15px; margin-top: 8px; }
+.header-right { display: flex; align-items: flex-end; gap: 14px; }
+.clock { font-size: 64px; line-height: .9; font-weight: 300; letter-spacing: -.045em; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.weather-compact {
+  display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 8px; text-align: left;
+  padding: 10px 16px 10px 12px; border-radius: 22px; color: var(--fg);
+}
+@media (hover: hover) { .weather-compact:hover:not(:disabled) { background: var(--glass-strong); } }
+.weather-compact ha-icon { --mdc-icon-size: 26px; color: var(--active); filter: drop-shadow(0 2px 6px var(--glow)); }
+.weather-temperature { font-size: 22px; font-weight: 600; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.weather-description { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin-top: 2px; white-space: nowrap; }
+
+/* ---------- Bento ---------- */
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.bento > * { grid-column: span 4; min-width: 0; }
+/* With a saved order (or while customising), later cards fill gaps the reordering leaves. */
+.bento[data-ordered] { grid-auto-flow: dense; }
+.bento > .lights-section, .bento > .glances, .bento > .empty-room { grid-column: 1 / -1; }
+flatwhite-coffee-card, .media-card { min-height: 380px; }
+/* Overview composition: weather wide beside the rooms; listening, coffee and TV; lights; dishwasher, car, vacuum. */
+.bento > flatwhite-weather-card { order: 1; grid-column: span 8; }
+.bento > .rooms-card { order: 2; }
+.bento > .media-card { order: 3; } .bento > flatwhite-coffee-card { order: 4; } .bento > flatwhite-tv-card { order: 5; }
+.bento > .lights-section { order: 6; }
+.bento > flatwhite-dishwasher-card { order: 7; } .bento > flatwhite-tesla-card { order: 8; } .bento > flatwhite-vacuum-card { order: 9; }
+.bento > flatwhite-camera-card { order: 10; grid-column: 1 / -1; }
+.bento > flatwhite-energy-card { order: 10; grid-column: 1 / -1; }
+.bento > flatwhite-door-card { order: 3; } .bento > flatwhite-boiler-card { order: 7; } .bento > flatwhite-appliances-card { order: 8; }
+.bento > .glances { order: 11; }
+/* The printer is a fourth appliance. With four, the appliance row is four across on a wide screen and
+ * two-by-two otherwise (dishwasher + car, vacuum + printer), so no card is ever left alone on a row. */
+.bento > flatwhite-printer-card { order: 9; }
+.bento:not(.room-page):has(> flatwhite-printer-card) > :is(flatwhite-dishwasher-card, flatwhite-tesla-card, flatwhite-vacuum-card, flatwhite-printer-card) { grid-column: span 6; }
+@container (min-width: 1360px) { .bento:not(.room-page):has(> flatwhite-printer-card) > :is(flatwhite-dishwasher-card, flatwhite-tesla-card, flatwhite-vacuum-card, flatwhite-printer-card) { grid-column: span 3; } }
+.bento.room-page > flatwhite-printer-card { grid-column: span 6; }
+/* Network: beside the lights on the overview, spanning from the Lights heading to the bottom of the tiles
+ * (the tiles stretch to meet it); a full-width strip when the overview drops to two columns. */
+.bento > flatwhite-network-card { order: 6; }
+.bento:not(.room-page):has(> flatwhite-network-card) > .lights-section { grid-column: span 8; display: flex; flex-direction: column; }
+.bento:not(.room-page):has(> flatwhite-network-card) > .lights-section > .lights-grid { flex: 1; grid-auto-rows: 1fr; }
+@container (max-width: 1060px) {
+  .bento:not(.room-page):has(> flatwhite-network-card) > .lights-section { grid-column: 1 / -1; }
+  .bento:not(.room-page) > flatwhite-network-card { grid-column: 1 / -1; }
+}
+.bento.room-page > * { grid-column: span 6; }
+.bento.room-page > .lights-section, .bento.room-page > .glances, .bento.room-page > .empty-room, .bento.room-page > :only-child { grid-column: 1 / -1; }
+.bento.room-page > .lights-section { order: 9; }
+
+/* ---------- Listening ---------- */
+.media-card { border-radius: 34px; padding: 24px; display: flex; flex-direction: column; min-width: 0; }
+.media-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h2 { font-size: 20px; letter-spacing: -.022em; font-weight: 650; margin: 0; }
+/* legacy select kept for reference */
+.media-selector {
+  max-width: 170px; border: 0; color: var(--fg); background: var(--well); font-size: 13px; font-weight: 600;
+  padding: 8px 12px; border-radius: 999px; text-overflow: ellipsis; box-shadow: inset 0 0 0 1px var(--rim-low);
+}
+.media-selector option { background: #fff; color: #12161d; }
+.media-display { display: flex; align-items: center; gap: 18px; margin: 26px 0 20px; min-width: 0; }
+.album { flex: 0 0 96px; height: 96px; display: grid; place-items: center; background: var(--well); border-radius: 22px; overflow: hidden; box-shadow: 0 14px 28px -14px var(--drop), inset 0 0 0 1px var(--rim-low); }
+.album img { width: 100%; height: 100%; object-fit: cover; }
+.album-fallback { color: var(--muted); display: grid; place-items: center; }
+.album-fallback ha-icon { --mdc-icon-size: 38px; }
+.track { min-width: 0; }
+.track-title { font-size: 21px; letter-spacing: -.025em; font-weight: 650; line-height: 1.22; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.track-artist { color: var(--muted); font-size: 14px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.transport { display: flex; align-items: center; justify-content: center; gap: 22px; margin: auto 0 18px; }
+.transport .icon-button { width: 48px; height: 48px; border-radius: 50%; border: 0; background: transparent; display: grid; place-items: center; }
+@media (hover: hover) { .transport .icon-button:hover:not(:disabled) { background: var(--well); } }
+.transport ha-icon { --mdc-icon-size: 28px; }
+.play-button {
+  width: 64px; height: 64px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: var(--raised); color: var(--fg);
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--rim-low), 0 12px 26px -12px var(--drop);
+}
+.play-button ha-icon { --mdc-icon-size: 30px; }
+.volume { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.volume input { flex: 1; min-width: 0; --h: 10px; }
+.volume-value { font-size: 12px; font-weight: 600; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.open-player { align-self: center; margin-top: 14px; font-size: 12px; font-weight: 600; border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 999px; }
+@media (hover: hover) { .open-player:hover { background: var(--well); color: var(--fg); } }
+
+/* ---------- Lights ---------- */
+.lights-section { margin-top: 6px; }
+.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin: 0 6px 14px; }
+.section-heading h2 { font-size: 22px; }
+.section-heading > span { font-size: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lights-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; }
+.light-tile { border-radius: 30px; padding: 16px; min-height: 172px; display: flex; flex-direction: column; overflow: hidden; }
+.tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.power-toggle {
+  width: 50px; height: 50px; border-radius: 50%; border: 0; display: grid; place-items: center; color: var(--fg);
+  background: var(--well); box-shadow: inset 0 1px 0 var(--rim-soft), inset 0 0 0 1px var(--rim-low);
+}
+.power-toggle ha-icon { --mdc-icon-size: 24px; }
+.power-toggle .tile-photo { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .18)); }
+.power-toggle .tile-photo[hidden], .power-toggle ha-icon[hidden] { display: none; }
+@media (hover: hover) { .power-toggle:hover:not(:disabled) { background: var(--well-hover); } }
+.device-state { font-size: 13px; font-weight: 600; color: var(--muted); padding-top: 6px; font-variant-numeric: tabular-nums; }
+.device-name { color: var(--fg); font-size: 16px; line-height: 1.22; font-weight: 650; letter-spacing: -.018em; text-align: left; border: 0; background: transparent; padding: 0; }
+@media (hover: hover) { .device-name:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+.brightness { display: flex; align-items: center; margin-top: auto; padding-top: 14px; min-width: 0; }
+.brightness input { width: 100%; min-width: 0; --fill: var(--track); }
+.level { display: none; }
+.plug-caption { font-size: 12px; color: var(--muted); padding-top: 14px; margin-top: auto; }
+.light-tile.on { background: linear-gradient(165deg, rgba(255, 200, 120, .5) 0%, rgba(255, 200, 120, .12) 58%, transparent 100%), var(--glass-strong); }
+.dark .light-tile.on { background: linear-gradient(165deg, rgba(255, 178, 80, .34) 0%, rgba(255, 178, 80, .08) 58%, transparent 100%), var(--glass-strong); }
+.light-tile.on .power-toggle { background: var(--active); color: var(--active-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 0 1px rgba(255, 255, 255, .2), 0 10px 26px -6px var(--glow); }
+.light-tile.on .brightness input { --fill: var(--active); }
+.light-tile.on {
+  box-shadow: inset 0 0 0 1px var(--rim-low), inset 0 0 22px var(--thick),
+    calc(var(--sx, 0) * 3px) calc(var(--sy, 1) * 3px + 2px) 6px -2px var(--contact),
+    0 22px 60px -16px var(--glow), 0 6px 22px -10px var(--glow);
+}
+.light-tile.on::after {
+  background: radial-gradient(160px circle at 41px 41px, rgba(255, 196, 110, .9), transparent 70%), radial-gradient(360px circle at var(--px, 20%) var(--py, -30%), var(--spec) 0%, transparent 60%);
+}
+.light-tile.on .device-state { color: var(--fg); }
+
+/* ---------- Climate: the light tile, with modes and a target ---------- */
+.bento > .climate-section { order: 7; grid-column: 1 / -1; }
+.bento.room-page > .climate-section { order: 9; grid-column: 1 / -1; }
+.climate-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.climate-tile { gap: 0; }
+.climate-room, .climate-now { font-size: 12px; font-weight: 600; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.climate-modes { display: flex; gap: 4px; padding: 4px; margin-top: 14px; border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.climate-mode { flex: 1; min-width: 0; height: 34px; border: 0; border-radius: 999px; display: grid; place-items: center; color: var(--muted); background: transparent; }
+.climate-mode ha-icon { --mdc-icon-size: 18px; }
+.climate-mode.selected { color: var(--active-fg); background: var(--active); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 6px 16px -8px var(--glow); }
+@media (hover: hover) { .climate-mode:hover:not(:disabled):not(.selected) { background: var(--well-hover); color: var(--fg); } }
+.climate-target { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 14px; }
+.climate-step { width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; color: var(--fg); background: var(--well); box-shadow: inset 0 1px 0 var(--rim-soft), inset 0 0 0 1px var(--rim-low); }
+.climate-step:disabled, .climate-mode:disabled { opacity: .45; }
+.climate-target-readout { display: grid; justify-items: center; }
+.climate-target-label { font-size: 11px; color: var(--muted); }
+.climate-target-value { font-size: 28px; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+/* Warm while heating, cool blue while cooling; Auto keeps the light tile's amber. */
+.climate-tile.on.mode-cool { --active: #0a84ff; --active-fg: #fff; --glow: rgba(10, 132, 255, .45); background: linear-gradient(165deg, rgba(100, 180, 255, .45) 0%, rgba(100, 180, 255, .1) 58%, transparent 100%), var(--glass-strong); }
+.dark .climate-tile.on.mode-cool { background: linear-gradient(165deg, rgba(64, 156, 255, .32) 0%, rgba(64, 156, 255, .08) 58%, transparent 100%), var(--glass-strong); }
+.climate-tile.on.mode-cool::after { background: radial-gradient(160px circle at 41px 41px, rgba(110, 185, 255, .85), transparent 70%), radial-gradient(360px circle at var(--px, 20%) var(--py, -30%), var(--spec) 0%, transparent 60%); }
+.climate-tile.on.mode-heat { --active: #ff7a1a; --active-fg: #fff; --glow: rgba(255, 122, 26, .45); }
+
+/* ---------- Glances, empty, errors ---------- */
+.glances { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.glance { display: flex; align-items: center; gap: 12px; text-align: left; color: var(--fg); padding: 16px 18px; border-radius: 26px; min-width: 0; }
+.glance-icon { color: var(--muted); }
+.glance-name { font-size: 12px; color: var(--muted); display: block; }
+.glance-state { font-size: 15px; font-weight: 650; margin-top: 3px; }
+.glance-detail { margin-left: auto; font-size: 12px; color: var(--muted); max-width: 35%; overflow-wrap: anywhere; }
+.empty-room { padding: 72px 20px; text-align: center; color: var(--muted); border-radius: 34px; }
+.empty-room ha-icon { --mdc-icon-size: 44px; margin-bottom: 16px; }
+.empty-room h2 { color: var(--fg); }
+.empty-room p { font-size: 15px; }
+.service-error { margin-top: 18px; padding: 14px 18px; border-radius: 20px; background: #a3321f; color: #fff; font-size: 14px; font-weight: 600; }
+
+/* ---------- Room dock ---------- */
+.dock {
+  position: sticky; bottom: 28px; z-index: 5; align-self: center; margin-top: 30px;
+  display: flex; gap: 4px; padding: 6px; border-radius: 999px; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+}
+/* Short pages (a room with one or two cards): the page column fills the screen and the dock sits at its foot,
+ * so it stays at the bottom everywhere instead of riding up under the last card. */
+main { align-self: stretch; }
+main > .dock { margin-top: auto; }
+main > :has(+ .dock) { margin-bottom: 30px; }
+/* The dock floats over scrolling content: denser frost so cards passing underneath don't show as dark patches behind the names. */
+.dock { background: var(--glass-strong); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%); }
+.dock::-webkit-scrollbar { display: none; }
+.nav-item {
+  -webkit-appearance: none; appearance: none; box-shadow: none; -webkit-tap-highlight-color: transparent;
+  flex-shrink: 0; border: 0; background: transparent; color: var(--fg); min-height: 44px; padding: 0 18px;
+  border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
+}
+@media (hover: hover) { .nav-item:hover:not(.active) { background: var(--well); } }
+.nav-item.active { background: transparent; }
+.dock > .dock-pill {
+  position: absolute; z-index: 0; top: 6px; height: 44px; left: 0; width: 0; border-radius: 999px; pointer-events: none;
+  background: var(--raised);
+  box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--rim-low), inset 0 -6px 12px -8px rgba(255, 255, 255, .5), 0 8px 18px -8px var(--drop), 0 1px 3px var(--contact);
+}
+.dock > .nav-item { z-index: 1; }
+.room-count {
+  min-width: 18px; height: 18px; border-radius: 999px; padding: 0 5px; display: inline-grid; place-items: center;
+  font-size: 11px; font-weight: 700; background: var(--active); color: var(--active-fg); font-variant-numeric: tabular-nums;
+}
+.room-count:empty { display: none; }
+
+/* ---------- Customise mode ---------- */
+.customise-bar {
+  position: sticky; top: 12px; z-index: 20; display: flex; align-items: center; gap: 10px; margin: 0 4px 22px; padding: 7px 7px 7px 20px; border-radius: 999px;
+  background: var(--glass-strong); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%);
+  box-shadow: inset 0 0 0 1px var(--rim-low), 0 18px 40px -18px var(--drop);
+}
+.customise-title { font-size: 16px; font-weight: 700; }
+.customise-status { flex: 1; min-width: 0; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.customise-status.error { color: var(--danger); font-weight: 600; white-space: normal; }
+.customise-action { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; font-size: 15px; font-weight: 600; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.customise-action.primary { background: var(--primary); color: var(--primary-fg); box-shadow: none; }
+/* Cancel with edits made: the bar asks "Discard changes?" with Keep editing / Discard. */
+.customise-status.confirm { color: var(--fg); font-weight: 600; }
+.customise-action.danger { background: var(--danger); color: #fff; box-shadow: none; }
+@media (hover: hover) { .customise-action:hover:not(:disabled) { filter: brightness(1.06); } }
+.customise-scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .35); }
+.customise-sheet {
+  width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px; border-radius: 28px; color: var(--fg);
+  background: var(--glass-strong); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%);
+  box-shadow: inset 0 0 0 1px var(--rim-low), 0 30px 80px -20px var(--drop);
+}
+.customise-sheet h2 { margin: 0 0 8px; font-size: 20px; }
+.customise-sheet p { margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.customise-yaml { margin: 0 0 16px; padding: 14px 16px; border-radius: 16px; background: var(--well); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow: auto; max-height: 40dvh; user-select: text; }
+.customise-sheet-actions { display: flex; justify-content: flex-end; gap: 10px; }
+/* Room sheet: name, icon, shown or hidden. */
+.customise-field { display: grid; gap: 6px; margin: 0 0 16px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.customise-field input { min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--well); color: var(--fg); font: inherit; font-size: 16px; font-weight: 500; box-shadow: inset 0 0 0 1px var(--rim-low); }
+.customise-field input:user-invalid { box-shadow: inset 0 0 0 2px var(--danger); }
+.customise-field small { font-size: 13px; font-weight: 500; }
+.customise-field ha-icon-picker { display: block; }
+.customise-check { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; font-size: 15px; font-weight: 600; }
+.customise-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); }
+.room-position-actions { display: flex; gap: 10px; }
+.room-position-actions .customise-action { flex: 1; color: var(--fg); }
+.room-position-actions .customise-action:disabled { opacity: .4; }
+
+/* Room bar while customising: every room, hidden ones faded. A tap opens the sheet; a mouse drags straight away,
+ * a finger holds first (so a swipe still scrolls the bar) and the pill lifts when the drag arms. */
+.dock.editing { -webkit-user-select: none; user-select: none; }
+.room-edit { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; padding-right: 4px; border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.room-edit.fixed { padding: 0 18px; background: transparent; box-shadow: none; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.room-edit-open {
+  -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent; border: 0; background: transparent; color: var(--fg); cursor: grab;
+  min-height: 44px; padding: 0 4px 0 16px; border-radius: 999px; display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
+}
+.room-edit-open ha-icon, .room-eye ha-icon { --mdc-icon-size: 18px; }
+.room-eye { -webkit-appearance: none; appearance: none; border: 0; width: 36px; height: 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; background: transparent; color: var(--muted); }
+@media (hover: hover) { .room-eye:hover { background: var(--well-hover); } }
+/* Hidden: the name and icon fade and the pill loses its fill; the eye stays clear so it can be shown again. */
+.room-edit.hidden-room { background: transparent; }
+.room-edit.hidden-room .room-edit-open { opacity: .4; }
+.room-edit.dragging { z-index: 3; cursor: grabbing; scale: 1.06; background: var(--raised); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--rim-low), 0 10px 24px -8px var(--drop); }
+@media (prefers-reduced-motion: no-preference) { .room-edit { transition: scale .2s cubic-bezier(.2, .8, .2, 1); } }
+.room-edit.dragging .room-edit-open { cursor: grabbing; }
+/* Where the dragged room will land. */
+.room-edit[data-drop]::after { content: ''; position: absolute; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--focus); }
+.room-edit[data-drop="before"]::after { left: -3.5px; }
+.room-edit[data-drop="after"]::after { right: -3.5px; }
+
+/* Cards while customising: the edit chrome lives in a layer over `main` (the cards are inert). Each card gets an
+ * outline with a bar (grip, name, Move earlier / later, eye) and appliances a Show in room menu; the whole outline
+ * drags. Hidden cards and left-out lights and speakers fade; their eyes stay clear so they can be brought back. */
+.home[data-customising] main { position: relative; }
+.edit-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; -webkit-user-select: none; user-select: none; }
+.card-edit, .entity-edit { position: absolute; box-sizing: border-box; }
+.card-edit { pointer-events: auto; cursor: grab; border-radius: 30px; box-shadow: inset 0 0 0 2px var(--focus); display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; }
+.card-edit-bar, .card-room { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--glass-strong); -webkit-backdrop-filter: blur(30px) saturate(160%); backdrop-filter: blur(30px) saturate(160%); box-shadow: inset 0 0 0 1px var(--rim-low), 0 8px 20px -10px var(--drop); }
+.card-grip { display: grid; place-items: center; color: var(--muted); }
+.card-grip ha-icon, .card-tool ha-icon { --mdc-icon-size: 20px; }
+.card-edit-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tools { display: flex; gap: 2px; cursor: default; }
+.card-tool { -webkit-appearance: none; appearance: none; border: 0; width: 36px; height: 36px; padding: 0; border-radius: 999px; display: grid; place-items: center; background: transparent; color: var(--fg); pointer-events: auto; }
+.card-tool:disabled { opacity: .35; }
+@media (hover: hover) { .card-tool:hover:not(:disabled) { background: var(--well-hover); } }
+.card-room { align-self: flex-start; max-width: 100%; cursor: default; font-size: 13px; font-weight: 600; color: var(--muted); }
+.card-room select { min-height: 32px; max-width: 100%; min-width: 0; border: 0; border-radius: 999px; padding: 0 10px; background: var(--well); color: var(--fg); font: inherit; font-size: 14px; }
+.card-edit.hidden-card { box-shadow: inset 0 0 0 2px var(--rim-low); }
+.card-edit.hidden-card .card-edit-name { color: var(--muted); }
+.bento > [data-overview-hidden], .light-tile.left-out, .speaker.left-out { opacity: .35; }
+.card-edit.dragging { z-index: 2; cursor: grabbing; background: color-mix(in srgb, var(--glass-strong) 70%, transparent); box-shadow: inset 0 0 0 2px var(--focus), 0 18px 40px -14px var(--drop); }
+.card-edit[data-drop]::after { content: ''; position: absolute; left: 12px; right: 12px; height: 4px; border-radius: 2px; background: var(--focus); }
+.card-edit[data-drop="before"]::after { top: -12px; }
+.card-edit[data-drop="after"]::after { bottom: -12px; }
+.entity-edit { z-index: 1; }
+.entity-eye { position: absolute; top: 6px; right: 6px; background: var(--glass-strong); box-shadow: inset 0 0 0 1px var(--rim-low); }
+/* On a light tile the top corner holds the state ("62%", "Unavailable"), so the eye sits at the end of the
+ * brightness row instead, and the (inert) slider stops short of it: nothing on the tile is covered. */
+.entity-edit.on-tile .entity-eye { top: auto; bottom: 13px; right: 10px; }
+.home[data-customising] .light-tile .brightness { margin-right: 34px; }
+@media (pointer: coarse) {
+  /* Touch targets: at least 44px for the card tools and eyes, the room eyes and Show in room. */
+  .card-tool, .room-eye { width: 44px; height: 44px; }
+  .card-room select { min-height: 44px; }
+  .entity-edit.on-tile .entity-eye { bottom: 9px; right: 8px; }
+  .home[data-customising] .light-tile .brightness { margin-right: 40px; }
+}
+.entity-eye.left-out { color: var(--muted); }
+
+/* ---------- Responsive (by available width, not device) ---------- */
+@container (max-width: 1060px) {
+  .bento > * { grid-column: span 6; }
+  .bento > flatwhite-weather-card { grid-column: 1 / -1; }
+  .clock { font-size: 52px; }
+}
+@container (max-width: 680px) {
+  .bento.bento > *, .bento.room-page > * { grid-column: 1 / -1; }
+  /* The four-appliance pairing rule above is more specific than `.bento.bento > *`; one column here too. */
+  .bento:not(.room-page):has(> flatwhite-printer-card) > :is(flatwhite-dishwasher-card, flatwhite-tesla-card, flatwhite-vacuum-card, flatwhite-printer-card), .bento.room-page > flatwhite-printer-card { grid-column: 1 / -1; }
+  h1 { font-size: 30px; }
+  .clock { display: none; }
+  .page-header { flex-wrap: wrap; align-items: flex-start; }
+}
+@media (max-width: 760px) {
+  .home { grid-template-columns: minmax(0, 1fr); padding: 16px 14px; gap: 12px; }
+  .rail { position: static; flex-direction: row; justify-self: end; padding: 6px; }
+  .rail-divider { width: 1px; height: 22px; margin: 0 2px; }
+  .theme-button { width: 38px; height: 38px; }
+  .swatch { width: 30px; height: 30px; }
+  .customise-bar { top: 8px; padding-left: 16px; gap: 8px; flex-wrap: wrap; border-radius: 26px; }
+  .customise-status:empty { display: none; }
+  .customise-title { flex: 1; }
+  .customise-status { order: 1; flex-basis: 100%; }
+  .lights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dock { bottom: 16px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop-view > * { transition: opacity .9s cubic-bezier(.2, .8, .2, 1); }
+  .tiltable { transition: transform .65s cubic-bezier(.16, 1, .3, 1), background .45s cubic-bezier(.2, .8, .2, 1), box-shadow .6s cubic-bezier(.16, 1, .3, 1); }
+  .tiltable.pressed { transition-duration: .12s; }
+  .power-toggle, .nav-item, .theme-button, .swatch, .weather-compact, .open-player, .transport .icon-button, .play-button {
+    transition: background-color .25s cubic-bezier(.2, .8, .2, 1), color .25s, box-shadow .35s cubic-bezier(.2, .8, .2, 1), transform .2s;
+  }
+  button:active:not(:disabled) { transform: scale(.95); }
+}
+
+/* ---------- Speaker picker and now-playing glow ---------- */
+.media-card { overflow: hidden; }
+.media-card > .media-glow {
+  position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; z-index: 0; pointer-events: none;
+  /* A tint from the cover, never a wash: brightened, and fading out down the card so the glass keeps its colour. */
+  filter: blur(54px) saturate(1.8) brightness(1.45); opacity: .32;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 40%, transparent 72%); mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .5) 40%, transparent 72%);
+}
+.dark .media-card > .media-glow { filter: blur(54px) saturate(1.6) brightness(1); opacity: .3; }
+@media (prefers-reduced-motion: no-preference) { .media-card > .media-glow { transition: opacity .6s ease; } }
+.speakers { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin-top: 16px; border-radius: 22px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.speaker {
+  -webkit-appearance: none; appearance: none; border: 0; background: transparent; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px 8px; border-radius: 18px; min-width: 0; font-size: 12px; font-weight: 600;
+}
+.speaker-photo { height: 40px; width: 56px; object-fit: contain; flex: none; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .24)); }
+.speaker-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .speaker:hover:not(.selected) { background: var(--well-hover); } }
+.speaker.selected { background: var(--raised); color: var(--fg); box-shadow: inset 0 1px 0 var(--rim), 0 6px 16px -8px var(--drop); }
+.speaker.playing .speaker-name::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--active); vertical-align: middle; box-shadow: 0 0 8px var(--glow); }
+.media-display { margin: 20px 0 18px; }
+
+/* ---------- Live activities ---------- */
+.activities { display: flex; gap: 10px; margin: -8px 0 24px; overflow-x: auto; padding: 4px 4px 12px; scrollbar-width: none; }
+.activities::-webkit-scrollbar { display: none; }
+.activity {
+  position: relative; isolation: isolate; flex: none; display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px;
+  background: var(--glass); -webkit-backdrop-filter: blur(26px) saturate(190%); backdrop-filter: blur(26px) saturate(190%);
+  box-shadow: inset 0 0 0 1px var(--rim-low), inset 0 1px 0 var(--rim-soft), 0 2px 4px -1px var(--contact), 0 14px 30px -14px var(--drop);
+}
+.activity-main { -webkit-appearance: none; appearance: none; border: 0; background: none; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 0; text-align: left; max-width: 280px; }
+.activity-icon { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; background: var(--tone); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 16px -6px var(--tone); }
+.activity-icon ha-icon { --mdc-icon-size: 24px; }
+.activity-icon.art { background: var(--well); overflow: hidden; }
+.activity-icon.art img { width: 100%; height: 100%; object-fit: cover; }
+.activity-text { display: grid; min-width: 0; }
+.activity-title { font-size: 15px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.activity-detail { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity-control { -webkit-appearance: none; appearance: none; width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--well); color: var(--fg); box-shadow: inset 0 0 0 1px var(--rim-low); margin-right: 2px; }
+@media (hover: hover) { .activity-control:hover { background: var(--well-hover); } }
+.tone-amber { --tone: #ff9f0a; } .tone-blue { --tone: #0a84ff; } .tone-teal { --tone: #30b0c7; } .tone-green { --tone: #30d158; }
+.tone-red { --tone: #ff453a; } .tone-indigo { --tone: #5e5ce6; } .tone-crema { --tone: #b9814a; } .tone-media { --tone: rgba(0, 0, 0, .3); }
+
+/* ---------- Rooms overview ---------- */
+.rooms-card { border-radius: 34px; padding: 22px 16px 14px 22px; display: flex; flex-direction: column; min-width: 0; }
+.rooms-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-right: 8px; margin-bottom: 8px; }
+.rooms-summary { font-size: 13px; font-weight: 600; color: var(--muted); }
+.rooms-list { display: grid; align-content: start; flex: 1; overflow-y: auto; scrollbar-width: none; margin-right: -6px; padding-right: 6px; }
+.rooms-list::-webkit-scrollbar { display: none; }
+.room-row { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+.room-row + .room-row { border-top: 1px solid var(--rim-low); }
+.room-open { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; border: 0; background: none; display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 0; text-align: left; border-radius: 14px; }
+@media (hover: hover) { .room-open:hover .room-name { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } }
+.room-icon {
+  width: 34px; height: 34px; flex: none; border-radius: 11px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--room) 82%, #fff), var(--room));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 4px 10px -4px var(--room);
+}
+.room-icon ha-icon { --mdc-icon-size: 19px; }
+.room-row:not(.lit):not(.busy) .room-icon { filter: saturate(.35) brightness(1.05); opacity: .8; }
+.room-text { display: grid; min-width: 0; }
+.room-name { font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+.room-detail { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-lights {
+  min-width: 26px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; flex: none;
+  font-size: 12px; font-weight: 700; color: var(--active-fg); background: var(--active); box-shadow: 0 4px 12px -4px var(--glow); font-variant-numeric: tabular-nums;
+}
+.room-toggle {
+  -webkit-appearance: none; appearance: none; width: 36px; height: 36px; flex: none; border-radius: 50%; border: 0; display: grid; place-items: center;
+  color: var(--muted); background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low);
+}
+.room-toggle ha-icon { --mdc-icon-size: 19px; }
+@media (hover: hover) { .room-toggle:hover:not(:disabled) { background: var(--well-hover); color: var(--fg); } }
+.room-toggle.on { color: var(--active-fg); background: var(--active); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 6px 16px -6px var(--glow); }
+
+.speaker-glyph { height: 40px; display: grid; place-items: center; color: var(--muted); }
+.speaker-glyph ha-icon { --mdc-icon-size: 30px; }
+.speaker-photo[hidden], .speaker-glyph[hidden] { display: none; }
+
+/* Rooms sits beside the weather: let the weather set the row's height and scroll the room list inside it. */
+.bento > .rooms-card { height: 0; min-height: 100%; }
+.rooms-list { min-height: 0; }
+@container (max-width: 680px) { .bento > .rooms-card { height: auto; min-height: 0; } }
+
+@media (prefers-reduced-transparency: reduce) {
+  .rail, .dock, .media-card, .rooms-card, .light-tile, .glance, .empty-room, .weather-compact, .activity { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Lensed glass (Chromium; see lens.ts): the backdrop is bent at the rim, so the material can be
+ * clearer than the frosted fallback and still read as a solid slab. */
+/* Same density as the frosted fallback: cards scrolling underneath must never read as shapes behind the names. */
+.dock.lensed { background: var(--glass-strong); }
+
+/* ---------- Polish pass ---------- */
+/* Lights fill whole rows (8 lights → 4 + 4, never 6 + an orphan 2). Narrow screens keep their own columns. */
+@container (min-width: 900px) { .lights-grid { grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); } }
+/* An off light's empty track reads as a disabled bar; keep it, but quieter. */
+.light-tile:not(.on) .brightness { opacity: .5; }
+/* Every card title the same size as the appliance cards. */
+.media-card h2 { font-size: 22px; letter-spacing: -.02em; }
+/* Listening: the track sits in the middle of the space instead of leaving a hole above the controls. */
+.media-display { margin: auto 0; }
+.album { flex-basis: 112px; height: 112px; border-radius: 24px; }
+.transport { margin: 0 0 18px; }
+/* The live strip fades out at the edge instead of chopping a capsule in half. */
+.activities { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); padding-right: 56px; }
+.room-count { font-size: 12px; }
+
+/* Door sensor on a light tile (e.g. a wardrobe whose light follows its door). */
+.door-chip { align-self: flex-start; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.door-chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+.door-chip.open { color: #c46f00; }
+.door-chip.open::before { background: #ff9f0a; opacity: 1; box-shadow: 0 0 0 3px rgba(255, 159, 10, .2); }
+/* Lights grouped by room (lights_grouping: room). */
+.lights-section.grouped .light-group + .light-group { margin-top: 22px; }
+.light-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 6px 10px; }
+.light-group-heading h3 { margin: 0; font-size: 15px; font-weight: 650; color: var(--muted); letter-spacing: -.01em; }
+.light-group-heading .room-toggle { width: 32px; height: 32px; }
+
+.card-room input[type=checkbox] { width:20px; height:20px; margin:6px; accent-color:var(--primary); }
+.card-grouping { min-height:44px; }

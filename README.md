@@ -1,1 +1,59 @@
-# smarthome
+# Flatwhite DE
+
+Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) (MIT, © 2026 Fabio Petriccione) für Home Assistant, erweitert um:
+
+- **Komplett deutsche Oberfläche**: Datum, Zahlen mit Komma und alle Texte
+- **Heizung** mit Ventilöffnung (`valve:`) und Luftfeuchte pro Thermostat
+- **Boiler-Karte** (`boiler:`): Temperaturring, Komforttemperatur, *Jetzt aufheizen*, *Stopp*, *Sparautomatik* und Monatskosten
+- **Eingangs-Karte** (`doors:`): Kamerabild, letzte Klingel und *Tür öffnen*, das zur Sicherheit zweimal angetippt werden muss
+- **Geräte-Karte** (`appliances:`): Leistung, Läuft/Ruht, Monatsverbrauch mit Kosten und *Haus heute* (Tagesverbrauch seit 0 Uhr)
+- „Gerade los“ zeigt auch *Es klingelt* und *Boiler heizt*
+
+## Installation über HACS
+
+1. HACS → ⋮ → **Benutzerdefinierte Repositories** → URL dieses Repos, Typ **Dashboard**
+2. „Flatwhite DE“ suchen → **Herunterladen**
+3. Im Dashboard eine Karte `type: custom:flatwhite-home-card` anlegen
+
+## Zusätzliche Optionen (Auszug)
+
+```yaml
+type: custom:flatwhite-home-card
+boiler:
+  entity: water_heater.boiler
+  room: kuche
+  heating: binary_sensor.boiler_heizt
+  power: sensor.boiler_leistung
+  energy: sensor.boiler_monat
+  price: input_number.strompreis
+  boost: input_button.boiler_aufheizen
+  stop: input_button.boiler_stopp
+  auto: input_boolean.boiler_sparautomatik
+  comfort: input_number.boiler_komfort
+doors:
+  room: eingang
+  doors:
+    - name: Haustür
+      camera: camera.haustur
+      open: button.tur_offnen
+      ring: event.haustur_klingeln
+appliances:
+  room: kuche
+  price: input_number.strompreis
+  total: sensor.haus_leistung
+  today: sensor.haus_energie
+  devices:
+    - name: Kühlschrank
+      icon: mdi:fridge-outline
+      power: sensor.kuhlschrank_leistung
+      energy: sensor.kuhlschrank_monat
+climate:
+  - entity: climate.wohnzimmer
+    name: Wohnzimmer
+    room: wohnzimmer
+    valve: sensor.wohnzimmer_ventil
+```
+
+## Bauen
+
+`bun install && bun run build` ergibt `dist/flatwhite-de.js`.

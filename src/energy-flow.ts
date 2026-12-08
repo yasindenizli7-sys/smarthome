@@ -1,0 +1,147 @@
+import { el, icon, moreInfo, setAttr, setText, type Hass } from './types';
+import { energyStatisticIds, energyTotals, liveEnergy, powerLabel, type EnergySources, type EnergySeries, type FlowInput } from './energy-sources';
+
+/** An in-place live diagram and matching-period source totals inside Electricity. */
+export class EnergyFlow {
+  readonly element = el('section', 'energy-flow');
+  private nodes: Record<string, HTMLElement> = {};
+  private paths: Record<string, SVGPathElement> = {};
+  private config: FlowInput = {};
+  private hass?: Hass;
+  private from = 0;
+  private to = 0;
+  private signature = '';
+  private observer?: IntersectionObserver;
+  private visible = false;
+  private listening = false;
+  private visibility = () => this.element.classList.toggle('flow-visible', this.visible && !document.hidden);
+  private generation = 0;
+  private cache = new Map<string, { series?: EnergySeries; error?: string; at: number; pending?: boolean }>();
+  constructor() {
+    this.element.setAttribute('aria-label', 'Energiequellen');
+    const head = el('div', 'flow-heading'); head.append(el('h3', '', 'Leistung jetzt'));
+    this.nodes.status = el('span', 'flow-status'); head.append(this.nodes.status);
+    const map = el('div', 'flow-map');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 360 300'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+    const defs=document.createElementNS(svg.namespaceURI,'defs');
+    const marker=document.createElementNS(svg.namespaceURI,'marker');
+    for(const [name,value] of Object.entries({id:'energy-arrow',viewBox:'0 0 6 6',refX:'5',refY:'3',markerWidth:'5',markerHeight:'5',orient:'auto-start-reverse'}))marker.setAttribute(name,value);
+    const arrow=document.createElementNS(svg.namespaceURI,'path');arrow.setAttribute('d','M0 0 L6 3 L0 6');arrow.setAttribute('fill','context-stroke');marker.append(arrow);defs.append(marker);svg.append(defs);
+    for (const [key, d] of [['solar', 'M180 66 C180 78 180 85 180 96'], ['grid', 'M96 150 C112 150 113 150 126 150'], ['battery', 'M264 150 C248 150 247 150 234 150'], ['charger', 'M180 204 C180 215 180 222 180 234'], ['solarBattery', 'M206 46 C264 46 294 64 294 114']]) {
+      const p = document.createElementNS(svg.namespaceURI, 'path') as SVGPathElement; p.setAttribute('d', d); p.setAttribute('class', `flow-line ${key}`); svg.append(p); this.paths[key] = p;
+    }
+    map.append(svg);
+    for (const [key, name, glyph] of [['solar', 'Solar', 'mdi:solar-power'], ['grid', 'Netz', 'mdi:transmission-tower'], ['home', 'Haus', 'mdi:home-outline'], ['battery', 'Akku', 'mdi:battery-high'], ['charger', 'Wallbox', 'mdi:ev-station']]) {
+      const node = el('button', `flow-node flow-${key}`); node.type = 'button'; node.append(icon(glyph), el('span', 'flow-name', name), el('strong', 'flow-value'), el('span', 'flow-direction'));
+      node.addEventListener('click', () => { const f = this.config.flow; const id = key === 'grid' ? this.config.power : key === 'solar' ? f?.solar : key === 'battery' ? f?.battery : key === 'charger' ? f?.charger : undefined; if (id) moreInfo(node, id); });
+      map.append(node); this.nodes[key] = node;
+    }
+    this.nodes.period = el('p', 'flow-period');
+    this.nodes.totals = el('dl', 'flow-totals');
+    this.nodes.note = el('p', 'flow-note');
+    this.nodes.note.setAttribute('aria-live', 'polite');
+    this.nodes.retry = el('button', 'retry', 'Nochmal versuchen'); (this.nodes.retry as HTMLButtonElement).type = 'button'; this.nodes.retry.hidden = true;
+    this.nodes.retry.addEventListener('click', () => { this.cache.delete(`${this.from}-${this.to}`); this.renderTotals(); });
+    this.nodes.head = head; this.nodes.map = map;
+    this.element.append(head, map, this.nodes.period, this.nodes.totals, this.nodes.note, this.nodes.retry);
+  }
+  destroy() { this.generation++; this.cache.clear(); this.observer?.disconnect();this.observer=undefined;document.removeEventListener('visibilitychange',this.visibility);this.listening=false; }
+  update(hass: Hass, config: FlowInput, from: number, to: number) {
+    if(!this.listening){document.addEventListener('visibilitychange',this.visibility);this.listening=true;if(typeof IntersectionObserver!=='undefined'){this.observer=new IntersectionObserver(entries=>{this.visible=entries.some(e=>e.isIntersecting);this.visibility();});this.observer.observe(this.element);}else{this.visible=true;this.visibility();}}
+    this.hass = hass; this.config = config; this.from = from; this.to = to;
+    const sig = JSON.stringify(config.sources);
+    if (sig !== this.signature) { this.signature = sig; this.generation++; this.cache.clear(); }
+    const live = liveEnergy(hass, config), s = config.sources, f = config.flow;
+    const chargeSource = f?.battery_charge_source;
+    // Auto only draws direct charging when the grid is not importing. An explicit
+    // solar installation can also use its solar power while the house imports.
+    const routeSolar = chargeSource === 'solar' || (chargeSource !== 'grid' && live.grid !== undefined && live.grid <= 0);
+    const solarToBattery = routeSolar && live.solar !== undefined && live.solar > 10 &&
+      live.battery !== undefined && live.battery < -10 ? Math.min(live.solar, -live.battery) : 0;
+    this.renderPath('solarBattery', solarToBattery, solarToBattery > 0);
+    let anyLive = false;
+    setText(this.nodes.status, hass.connection?.connected === false ? 'Offline' : 'Live-Werte');
+    for (const key of ['solar', 'grid', 'home', 'battery', 'charger'] as const) {
+      const show = key === 'home' || key === 'grid' || key === 'solar' && !!(s?.solar.length || f?.solar) || key === 'battery' && !!(s?.charge.length || s?.discharge.length || f?.battery || f?.battery_level) || key === 'charger' && !!f?.charger;
+      const node = this.nodes[key]; node.hidden = !show;
+      const value = live[key];
+      if (show && (value !== undefined || key === 'battery' && live.level !== undefined)) anyLive = true;
+      setText(node.querySelector('.flow-value')!, powerLabel(value, hass.locale?.language));
+      let direction = '';
+      if(key==='battery'){const state=value===undefined?'':value < -10?'Lädt':value > 10?'Entlädt':'Ruht';direction=[state,live.level!==undefined?`${Math.round(live.level)}%`:''].filter(Boolean).join(' · ');}
+      else if(key==='grid'&&value!==undefined)direction=value < -10?'Einspeisung':value > 10?'Bezug':'Ruht';
+      setText(node.querySelector('.flow-direction')!, direction);
+      if (key !== 'home') {
+        let routed = value;
+        if (value !== undefined && key === 'solar') routed = value - solarToBattery;
+        if (value !== undefined && key === 'battery') routed = value + solarToBattery;
+        this.renderPath(key, routed, show, value);
+      }
+      const entity = key === 'grid' ? config.power : key === 'home' ? undefined : key === 'battery' ? f?.battery : f?.[key];
+      (node as HTMLButtonElement).disabled = !entity;
+    }
+    this.nodes.head.hidden = this.nodes.map.hidden = !anyLive;
+    this.renderTotals();
+  }
+  private renderPath(key: string, value: number | undefined, show: boolean, direction = value) {
+    const path = this.paths[key];
+    const running = show && value !== undefined && Math.abs(value) > 10;
+    const reverse = direction !== undefined && direction < 0;
+    path.toggleAttribute('hidden', !show);
+    path.classList.toggle('running', running);
+    setAttr(path, 'data-direction', reverse ? 'reverse' : 'forward');
+    setAttr(path, 'marker-start', running && reverse ? 'url(#energy-arrow)' : 'none');
+    setAttr(path, 'marker-end', running && !reverse ? 'url(#energy-arrow)' : 'none');
+  }
+  private renderTotals() {
+    const hass = this.hass, sources = this.config.sources;
+    if (!hass) return;
+    const n = this.nodes;
+    n.period.hidden = n.totals.hidden = !sources;
+    n.retry.hidden = true;
+    if (!sources) { setText(n.note, 'Add sources in Home Assistant’s Energy settings for period totals.'); return; }
+    const date = new Intl.DateTimeFormat(hass.locale?.language, { day: 'numeric', month: 'short' });
+    const first=date.format(this.from),last=date.format(this.to-1);
+    setText(n.period, `${first===last?first:`${first} – ${last}`} · energy totals`);
+    const key = `${this.from}-${this.to}`;
+    let entry = this.cache.get(key);
+    if (!entry || !entry.pending && Date.now() - entry.at > 30 * 60000) {
+      entry = { ...entry, at: Date.now(), pending: true, error: undefined }; this.cache.set(key, entry);
+      void this.fetch(sources, key, this.from, this.to, this.generation);
+    }
+    const result = entry.series ? energyTotals(sources, entry.series, this.from, this.to) : undefined;
+    const rows: [string, string][] = [];
+    const energy = (value: number | undefined) => value === undefined ? 'Kein Wert' : `${value.toLocaleString(hass.locale?.language, { maximumFractionDigits: 1 })} kWh`;
+    if (result) {
+      rows.push(['Hausverbrauch', energy(result.home)], ['Bezogen', energy(result.grid)]);
+      if (sources.solar.length) rows.push(['Solar erzeugt', energy(result.solar)]);
+      if (sources.export.length) rows.push(['Eingespeist', energy(result.export)]);
+      if (sources.discharge.length) rows.push(['Akku entladen', energy(result.discharge)]);
+      if (sources.charge.length) rows.push(['Akku geladen', energy(result.charge)]);
+      rows.push(['Autarkie (geschätzt)', result.sufficiency === undefined ? 'Nicht verfügbar' : `${Math.round(result.sufficiency)}%`]);
+      for (const device of result.devices) {
+        const name = device.name === device.statistic
+          ? hass.states[device.statistic]?.attributes.friendly_name || device.name
+          : device.name;
+        rows.push([name, energy(device.value)]);
+      }
+    }
+    // Keep the definition rows and values stable while unrelated HA states churn.
+    const names = rows.map(r => r[0]).join('\u0000');
+    if (n.totals.dataset.rows !== names) { n.totals.dataset.rows = names; n.totals.replaceChildren(...rows.flatMap(([label]) => [el('dt', '', label), el('dd')])); }
+    rows.forEach(([, value], i) => setText(n.totals.children[i * 2 + 1], value));
+    setText(n.note, entry.error ? `Quellsummen nicht lesbar: ${entry.error}` : entry.pending ? 'Energiequellen werden gelesen…' : result && !result.aligned ? 'Waiting for matching source readings before calculating home consumption.' : result?.assumedSolarZero ? 'Solar before its first reading is treated as zero for this estimate.' : sources.devices.length ? 'Device readings are part of home consumption, not added to it.' : 'Self-sufficiency estimates the share supplied without direct grid import.');
+    n.retry.hidden = !entry.error;
+  }
+  private async fetch(sources: EnergySources, key: string, from: number, to: number, generation: number) {
+    const entry = this.cache.get(key)!;
+    try {
+      if (!this.hass?.callWS) throw Error('Home-Assistant-Statistik nicht verfügbar.');
+      const res = await this.hass.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(from).toISOString(), end_time: new Date(Math.min(to, Date.now())).toISOString(), statistic_ids: energyStatisticIds(sources), period: 'hour', types: ['change'], units: { energy: 'kWh' } });
+      entry.series = Object.fromEntries(energyStatisticIds(sources).map(id => [id, (res?.[id] || []).map((p: any) => ({ start: typeof p.start === 'number' ? p.start : Date.parse(p.start), change: p.change === null || p.change === undefined ? NaN : Number(p.change) }))]));
+    } catch (e: any) { entry.error = e?.message || 'Nochmal versuchen'; }
+    entry.pending = false;
+    if (generation === this.generation && key === `${this.from}-${this.to}`) this.renderTotals();
+  }
+}

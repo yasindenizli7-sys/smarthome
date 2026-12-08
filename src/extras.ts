@@ -376,3 +376,128 @@ export class FlatwhiteAppliancesCard extends ExtraCard<AppliancesConfig> {
     if (this.totalNode) setText(this.totalNode, `Geräte ${watts(sum)}${total !== undefined && !this.houseRow ? ` · Haus ${watts(total)}` : ''}${monthSum ? ` · Monat ${kwh(monthSum)}` : ''}`);
   }
 }
+
+/* ───────────────────────── Steuerung (Schalter, Regler, Auswahl) ───────────────────────── */
+
+export interface ControlItem {
+  entity: string;
+  name?: string;
+  icon?: string;
+  /** zweimal tippen zum Schalten (für Kühlschrank, WLAN …) */
+  confirm?: boolean;
+  /** nur anzeigen, nicht schalten */
+  readonly?: boolean;
+}
+export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[]; }
+
+type ControlRow = { item: ControlItem; row: HTMLElement; state: HTMLElement; control?: HTMLButtonElement; value?: HTMLElement; down?: HTMLButtonElement; up?: HTMLButtonElement; select?: HTMLSelectElement; armed: number; timer?: ReturnType<typeof setTimeout> };
+const TOGGLE = new Set(['switch', 'input_boolean', 'light', 'fan', 'automation', 'siren', 'lock']);
+const NUMBER = new Set(['number', 'input_number']);
+const SELECT = new Set(['select', 'input_select']);
+const DEFAULT_ICON: Record<string, string> = { switch: 'mdi:toggle-switch-outline', input_boolean: 'mdi:toggle-switch-outline', light: 'mdi:lightbulb-outline', automation: 'mdi:robot-outline', number: 'mdi:tune-variant', input_number: 'mdi:tune-variant', select: 'mdi:format-list-bulleted', input_select: 'mdi:format-list-bulleted', lock: 'mdi:lock-outline', siren: 'mdi:alarm-light-outline', fan: 'mdi:fan', sensor: 'mdi:information-outline', binary_sensor: 'mdi:information-outline' };
+
+export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
+  private rows: ControlRow[] = [];
+  setConfig(config: ControlsConfig) {
+    if (!config?.items?.length) throw new Error('Bitte mindestens einen Eintrag angeben.');
+    this.config = { ...config };
+    this.build();
+    this.update();
+  }
+  disconnectedCallback() { for (const r of this.rows) if (r.timer) clearTimeout(r.timer); }
+  private label(item: ControlItem) {
+    if (item.name) return item.name;
+    const e = this.e(item.entity);
+    return String(e?.attributes.friendly_name || item.entity.split('.')[1].replace(/_/g, ' '));
+  }
+  private build() {
+    const card = this.frame('controls');
+    const head = el('header');
+    const glyph = el('div', 'badge'); glyph.append(icon(this.config.icon || 'mdi:tune-variant'));
+    const titles = el('div', 'titles');
+    titles.append(el('h2', 'title', this.config.title || 'Steuerung'));
+    head.append(glyph, titles);
+    const list = el('div', 'ctl-list');
+    this.rows = [];
+    for (const raw of this.config.items) {
+      const item: ControlItem = typeof raw === 'string' ? { entity: raw } : raw;
+      const domain = item.entity.split('.')[0];
+      const row = el('div', 'ctl');
+      const ic = el('button', 'app-icon'); ic.type = 'button'; ic.append(icon(item.icon || DEFAULT_ICON[domain] || 'mdi:circle-outline'));
+      ic.setAttribute('aria-label', 'Details');
+      ic.addEventListener('click', () => moreInfo(this, item.entity));
+      const info = el('div', 'app-info');
+      const name = el('div', 'app-name');
+      const state = el('div', 'app-state');
+      info.append(name, state);
+      row.append(ic, info);
+      const r: ControlRow = { item, row, state, armed: 0 };
+      if (TOGGLE.has(domain) && !item.readonly) {
+        const b = el('button', 'switch'); b.type = 'button'; b.append(el('span', 'knob'));
+        b.addEventListener('click', () => this.toggle(r));
+        r.control = b; row.append(b);
+      } else if (NUMBER.has(domain) && !item.readonly) {
+        const step = el('div', 'stepper small');
+        r.down = button('Weniger', 'mdi:minus', () => this.nudge(r, -1), 'round');
+        r.up = button('Mehr', 'mdi:plus', () => this.nudge(r, 1), 'round');
+        r.value = el('span', 'step-value');
+        step.append(r.down, r.value, r.up); row.append(step);
+      } else if (SELECT.has(domain) && !item.readonly) {
+        const s = el('select', 'ctl-select');
+        s.addEventListener('change', () => this.call(domain, 'select_option', { entity_id: item.entity, option: s.value }));
+        r.select = s; row.append(s);
+      }
+      list.append(row);
+      this.rows.push(r);
+      (row as any)._name = name;
+    }
+    card.append(head, list);
+  }
+  private toggle(r: ControlRow) {
+    const id = r.item.entity, domain = id.split('.')[0];
+    if (r.item.confirm && Date.now() - r.armed > CONFIRM_MS) {
+      r.armed = Date.now(); r.row.classList.add('armed'); setText(r.state, 'Nochmal tippen zum Schalten');
+      if (r.timer) clearTimeout(r.timer);
+      r.timer = setTimeout(() => { r.armed = 0; r.row.classList.remove('armed'); this.update(); }, CONFIRM_MS);
+      return;
+    }
+    r.armed = 0; r.row.classList.remove('armed'); if (r.timer) clearTimeout(r.timer);
+    if (domain === 'lock') this.call('lock', this.e(id)?.state === 'locked' ? 'unlock' : 'lock', { entity_id: id });
+    else this.call('homeassistant', 'toggle', { entity_id: id });
+  }
+  private nudge(r: ControlRow, dir: 1 | -1) {
+    const e = this.e(r.item.entity); const v = num(e?.state); if (v === undefined) return;
+    const step = num(e?.attributes.step) || 1, min = num(e?.attributes.min) ?? 0, max = num(e?.attributes.max) ?? 100;
+    const next = Math.round(Math.min(max, Math.max(min, v + dir * step)) * 1000) / 1000;
+    this.call(r.item.entity.split('.')[0], 'set_value', { entity_id: r.item.entity, value: next });
+  }
+  update() {
+    if (!this.card || !this.data) return;
+    const live = connected(this.data);
+    for (const r of this.rows) {
+      const e = this.e(r.item.entity), ok = valid(e?.state);
+      setText((r.row as any)._name, this.label(r.item));
+      const domain = r.item.entity.split('.')[0];
+      const unit = String(e?.attributes.unit_of_measurement || '');
+      const on = e?.state === 'on' || e?.state === 'unlocked' || e?.state === 'open';
+      r.row.classList.toggle('on', ok && on);
+      r.row.classList.toggle('unavailable', !ok);
+      if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : on ? 'An' : 'Aus') : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : `${e!.state}${unit ? ' ' + unit : ''}`.replace('.', ','));
+      if (r.control) { r.control.classList.toggle('on', on); r.control.setAttribute('aria-pressed', String(on)); r.control.disabled = !live || !ok; }
+      if (r.value) {
+        const v = num(e?.state);
+        setText(r.value, v === undefined ? '—' : `${String(Math.round(v * 100) / 100).replace('.', ',')}${unit ? ' ' + unit : ''}`);
+        r.down!.disabled = r.up!.disabled = !live || !ok;
+        r.state.hidden = true;
+      }
+      if (r.select) {
+        const opts: string[] = Array.isArray(e?.attributes.options) ? e!.attributes.options : [];
+        const key = opts.join('|');
+        if (r.select.dataset.key !== key) { r.select.replaceChildren(...opts.map(o => { const op = el('option', '', o); op.value = o; return op; })); r.select.dataset.key = key; }
+        if (e && r.select.value !== e.state) r.select.value = e.state;
+        r.select.disabled = !live || !ok;
+        r.state.hidden = true;
+      }
+    }
+  }
+}

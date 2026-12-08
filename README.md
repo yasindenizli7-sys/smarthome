@@ -7,6 +7,7 @@ Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) 
 - **Boiler-Karte** (`boiler:`): Temperaturring, Komforttemperatur, *Jetzt aufheizen*, *Stopp*, *Sparautomatik* und Monatskosten
 - **Eingangs-Karte** (`doors:`): Kamerabild, letzte Klingel und *Tür öffnen*, das zur Sicherheit zweimal angetippt werden muss
 - **Geräte-Karte** (`appliances:`): Leistung, Läuft/Ruht, Monatsverbrauch mit Kosten und *Haus heute* (Tagesverbrauch seit 0 Uhr)
+- **Steuerungs-Karte** (`controls:`): Schalter, +/−-Regler und Auswahlen pro Raum, wichtige Schalter mit Doppeltipp (`confirm: true`)
 - „Gerade los“ zeigt auch *Es klingelt* und *Boiler heizt*
 
 ## Installation über HACS
@@ -47,6 +48,13 @@ appliances:
       icon: mdi:fridge-outline
       power: sensor.kuhlschrank_leistung
       energy: sensor.kuhlschrank_monat
+controls:
+  - room: bad          # oder home = nur Übersicht
+    title: Bad
+    items:
+      - entity: input_number.bad_wunschtemperatur
+      - entity: switch.kuhlschrank
+        confirm: true
 climate:
   - entity: climate.wohnzimmer
     name: Wohnzimmer

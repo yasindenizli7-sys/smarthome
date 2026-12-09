@@ -400,6 +400,8 @@ export interface ControlItem {
   readonly?: boolean;
   /** Beschriftung der Taste bei button/script/scene */
   action?: string;
+  /** kurze zweite Zeile: erklärt, was die Taste macht (button/script/scene) */
+  subtitle?: string;
 }
 export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[]; }
 
@@ -523,7 +525,8 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       r.row.classList.toggle('unavailable', !ok);
       if (PRESS.has(domain)) {
         const usable = !!e && e.state !== 'unavailable';
-        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : domain === 'script' && e!.state === 'on' ? 'Läuft …' : '');
+        const sub = r.item.subtitle || '';
+        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : domain === 'script' && e!.state === 'on' ? 'Läuft …' : sub ? sub : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : '');
         r.row.classList.toggle('unavailable', !usable);
         if (r.control) (r.control as HTMLButtonElement).disabled = !live || !usable;
         continue;

@@ -148,6 +148,8 @@ flatwhite-coffee-card, .media-card { min-height: 380px; }
 .bento.room-page > .lights-section { order: 9; }
 /* Auf Raumseiten nimmt eine breite Zusatzkarte die ganze Zeile. */
 .bento.room-page > .wide { grid-column: 1 / -1; }
+/* Übersicht mit nur einem Licht: Kachel in normaler Größe (so breit wie eine Heizungs-Kachel) statt quer über die ganze Seite. */
+.bento:not(.room-page) > .lights-section:has(.lights-grid > .light-tile:only-child) > .lights-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 
 /* ---------- Listening ---------- */
 .media-card { border-radius: 34px; padding: 24px; display: flex; flex-direction: column; min-width: 0; }

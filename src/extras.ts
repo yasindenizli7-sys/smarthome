@@ -520,8 +520,9 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
   /** Messwert lesbar: Anzeigegenauigkeit aus HA, sonst 0–2 Nachkommastellen je nach Größe. */
   private reading(id: string, state: string, unit: string) {
     const e = this.e(id);
-    if (e?.attributes.device_class === 'timestamp' || /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(state)) {
-      const d = new Date(state);
+    /* Zeitstempel (Sensor) und Datum mit Uhrzeit (input_datetime, „2026-12-09 12:20:00“, Ortszeit) */
+    if (e?.attributes.device_class === 'timestamp' || /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(state)) {
+      const d = new Date(state.replace(' ', 'T'));
       if (!Number.isNaN(d.getTime())) return when(d);
     }
     const v = Number(state); unit = unitDe(unit);

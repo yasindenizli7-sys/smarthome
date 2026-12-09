@@ -136,7 +136,7 @@ describe('camera feedback through the Home card', () => {
     openRoom(root,'Porch');expect(camera(root).activeConfig.entity).toBe('camera.porch_hd_stream');
     expect(leaves(camera(root))).toHaveLength(0);
     openRoom(root,'Garden');expect(camera(root).activeConfig.entity).toBe('camera.garden_hd_stream');
-    openRoom(root,'Overview');expect(leaves(camera(root))).toHaveLength(2);
+    openRoom(root,'Übersicht');expect(leaves(camera(root))).toHaveLength(2);
     expect(camera(root).activeConfig.entity).toBe('camera.garden_hd_stream');
     const group=camera(root);card.hass={...hass,states:{...hass.states}};expect(camera(root)).toBe(group);
   });
@@ -148,7 +148,7 @@ describe('camera feedback through the Home card', () => {
     card.setConfig({camera:[{prefix:'porch',room:'porch'},{prefix:'garden',room:'none'}]});card.hass=hass;
     openRoom(root,'Porch');expect(camera(root).activeConfig.entity).toBe('camera.porch_hd_stream');
     openRoom(root,'Garden');expect(camera(root)).toBeNull();
-    openRoom(root,'Overview');expect(leaves(camera(root))).toHaveLength(2);
+    openRoom(root,'Übersicht');expect(leaves(camera(root))).toHaveLength(2);
   });
 
   test('a live area reassignment removes the camera from the room currently open', async () => {

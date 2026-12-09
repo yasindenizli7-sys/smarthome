@@ -19,10 +19,10 @@ describe('climate tile', () => {
     expect(stepTarget(ac('heat',{target_temp_step:1}),21,-1)).toBe(20);
   });
   test('says what it is doing', () => {
-    expect(climateStatus(ac('heat',{hvac_action:'heating',temperature:22}))).toBe('Heating to 22°');
-    expect(climateStatus(ac('cool',{hvac_action:'idle',temperature:24}))).toBe('Idle');
-    expect(climateStatus(ac('off'))).toBe('Off');
-    expect(climateStatus(ac('unavailable'))).toBe('Unavailable');
+    expect(climateStatus(ac('heat',{hvac_action:'heating',temperature:22}))).toBe('Heizt auf 22°');
+    expect(climateStatus(ac('cool',{hvac_action:'idle',temperature:24}))).toBe('Ruht');
+    expect(climateStatus(ac('off'))).toBe('Aus');
+    expect(climateStatus(ac('unavailable'))).toBe('Nicht verfügbar');
   });
 });
 

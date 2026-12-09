@@ -400,7 +400,7 @@ describe('lights grouping in Customise', () => {
       customiseChrome(page, main, view);
       const input = page.querySelector<HTMLInputElement>('.lights-grouping')!;
       expect(input.checked).toBe(true);
-      expect(input.closest('label')!.textContent).toBe('Group lights by room');
+      expect(input.closest('label')!.textContent).toBe('Lichter nach Raum gruppieren');
       expect(input.closest('[data-no-drag]')).not.toBeNull();
       input.click();
       expect(received).toEqual([[{ kind: 'lightsGrouping' }]]);

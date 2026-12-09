@@ -119,8 +119,8 @@ describe('Camera card', () => {
     expect(q(root, '.snapshot').getAttribute('src')).toStartWith('/api/camera_proxy/camera.garden_hd_stream?token=abc&t=');
     expect(q(root, '.veil').hidden).toBe(true);
     expect([...root.querySelectorAll('.move')].filter(b => !(b as HTMLElement).hidden).length).toBe(4);
-    expect([...root.querySelectorAll('select option')].map(o => o.textContent)).toEqual(['Saved position…', 'Gate', 'Shed']);
-    expect(q(root, '.segment.selected').textContent).toBe('People');
+    expect([...root.querySelectorAll('select option')].map(o => o.textContent)).toEqual(['Gespeicherte Position…', 'Gate', 'Shed']);
+    expect(q(root, '.segment.selected').textContent).toBe('Personen');
   });
 
   test('nothing streams while the card is off screen', () => {
@@ -132,8 +132,8 @@ describe('Camera card', () => {
     const { root } = setup({ 'switch.garden_privacy': 'on' });
     expect(root.querySelector('.snapshot')).toBeNull();
     expect(q(root, '.veil').hidden).toBe(false);
-    expect(q(root, '.veil-text').textContent).toBe('Privacy mode is on');
-    expect(q(root, '.status').textContent).toBe('Privacy mode on');
+    expect(q(root, '.veil-text').textContent).toBe('Privatmodus ist an');
+    expect(q(root, '.status').textContent).toBe('Privatmodus an');
     expect((q(root, '.move-left') as HTMLButtonElement).disabled).toBe(true);
     expect(q(root, '.privacy').getAttribute('aria-pressed')).toBe('true');
   });
@@ -153,11 +153,11 @@ describe('Camera card', () => {
   test('detect: both keeps person\'s sensitivity and turns pets on; off turns every detection off', async () => {
     const { root, calls } = setup();
     const seg = (label: string) => [...root.querySelectorAll<HTMLElement>('.segment')].find(b => b.textContent === label)!;
-    seg('Both').click();
+    seg('Beide').click();
     await new Promise(r => setTimeout(r, 0));
     expect(calls).toEqual([['select', 'select_option', { entity_id: 'select.garden_pet_detection', option: 'normal' }]]);
     calls.length = 0;
-    seg('Off').click();
+    seg('Aus').click();
     await new Promise(r => setTimeout(r, 0));
     expect(calls).toEqual([
       ['select', 'select_option', { entity_id: 'select.garden_person_detection', option: 'off' }],
@@ -168,11 +168,11 @@ describe('Camera card', () => {
   test('detect: after off, people turns motion back on too, with the sensitivities from before', async () => {
     localStorage.clear();
     const first = setup({ 'select.garden_motion_detection': 'low' });
-    [...first.root.querySelectorAll<HTMLElement>('.segment')].find(b => b.textContent === 'Off')!.click();
+    [...first.root.querySelectorAll<HTMLElement>('.segment')].find(b => b.textContent === 'Aus')!.click();
     await new Promise(r => setTimeout(r, 0));
     document.body.replaceChildren();
     const { root, calls } = setup({ 'select.garden_motion_detection': 'off', 'select.garden_person_detection': 'off' });
-    [...root.querySelectorAll<HTMLElement>('.segment')].find(b => b.textContent === 'People')!.click();
+    [...root.querySelectorAll<HTMLElement>('.segment')].find(b => b.textContent === 'Personen')!.click();
     await new Promise(r => setTimeout(r, 0));
     expect(calls).toEqual([
       ['select', 'select_option', { entity_id: 'select.garden_person_detection', option: 'high' }],

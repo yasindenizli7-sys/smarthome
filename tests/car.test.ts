@@ -101,7 +101,7 @@ describe('Car card with a Stellantis car', () => {
     expect(text(root, '.status')).toBe('Parked · Locked');
     expect(text(root, '.fact:not([hidden])')).toBe('Outside 7°');
     expect(root.querySelector('.car img')?.getAttribute('data-photo')).toBe('/local/stellantis_vehicles/vr3.png');
-    expect(labels(root)).toEqual(['Locked', 'Climate', 'Charge', 'Limit 80%']);
+    expect(labels(root)).toEqual(['Locked', 'Heizung', 'Charge', 'Limit 80%']);
   });
 
   test('unlock asks first, then presses the unlock button', async () => {
@@ -117,8 +117,8 @@ describe('Car card with a Stellantis car', () => {
 
   test('charging: start becomes stop, and the overview sees it', () => {
     const { root, hass } = setup({ 'binary_sensor.vr3_ladt': 'on', 'sensor.vr3_laderate': '30' });
-    expect(text(root, '.charge')).toBe('Charging · 30 km/h');
-    expect(labels(root)[2]).toBe('Charging');
+    expect(text(root, '.charge')).toBe('Lädt · 30 km/h');
+    expect(labels(root)[2]).toBe('Lädt');
     expect(carGlance(hass, discover(hass).tesla)).toEqual({ charging: true, level: 64, name: 'e-208' });
   });
 });
@@ -155,7 +155,7 @@ describe('Car card with a Stellantis car: review fixes', () => {
     const { card, root } = mountCar(hass);
     expect(labels(root)[0]).toBe('Unlocked');
     card.hass = { ...hass, states: { ...hass.states, 'binary_sensor.vr3_turen': { ...hass.states['binary_sensor.vr3_turen'], state: 'off' } } };
-    expect(labels(root)).toEqual(['Climate', 'Charge', 'Limit 80%']);
+    expect(labels(root)).toEqual(['Heizung', 'Charge', 'Limit 80%']);
   });
 
   test('a sent command says so until the car confirms it', async () => {
@@ -174,7 +174,7 @@ describe('Car card with a Stellantis car: review fixes', () => {
 
   test('charging rate rounded, and "full at" names the day when it isn\'t today', () => {
     const { root } = mountCar(stellantisHass({ 'binary_sensor.vr3_ladt': 'on', 'sensor.vr3_laderate': '11.04999' }).hass);
-    expect(root.querySelector('.charge')?.textContent).toBe('Charging · 11 km/h');
+    expect(root.querySelector('.charge')?.textContent).toBe('Lädt · 11 km/h');
     const at = new Date(2026, 11, 6, 15, 6), now = new Date(2026, 11, 5, 12, 0);
     expect(fullTime(at, 'en-IE', now)).toBe(new Intl.DateTimeFormat('en-IE', { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(at));
     expect(fullTime(new Date(2026, 11, 5, 15, 6), 'en-IE', now)).toBe('15:06');
@@ -194,8 +194,8 @@ describe('Car card with a Tesla (unchanged)', () => {
     card.hass = { states, connection: { connected: true }, callService: async () => {} };
     const root = card.shadowRoot as ShadowRoot;
     expect(root.querySelector('.status')?.textContent).toBe('Awake · Locked · Sentry on');
-    expect(root.querySelector('.charge')?.textContent).toBe('Charging · 11 kW');
-    expect([...root.querySelectorAll('.action .label')].map(n => n.textContent)).toEqual(['Locked', 'Climate', 'Sentry', 'Charge port', 'Frunk', 'Flash']);
+    expect(root.querySelector('.charge')?.textContent).toBe('Lädt · 11 kW');
+    expect([...root.querySelectorAll('.action .label')].map(n => n.textContent)).toEqual(['Locked', 'Heizung', 'Sentry', 'Charge port', 'Frunk', 'Flash']);
   });
 });
 
@@ -366,7 +366,7 @@ describe('Charging data age', () => {
     hass.states['sensor.vr3_full'] = ent('sensor.vr3_full', new Date(Date.now() - 60000).toISOString());
     card.setConfig(config);
     card.hass = hass;
-    expect(root.querySelector('.charge')?.textContent).toBe('Charging · 56 km/h');
+    expect(root.querySelector('.charge')?.textContent).toBe('Lädt · 56 km/h');
     hass.states['sensor.vr3_full'].state = new Date(Date.now() + 3600000).toISOString();
     card.hass = hass;
     expect(root.querySelector('.charge')?.textContent).toContain('full at ');
@@ -381,7 +381,7 @@ describe('Charging data age', () => {
     expect(root.querySelector('.car')?.classList.contains('charging')).toBe(false);
     expect(root.querySelector('.gauge')?.classList.contains('charging')).toBe(false);
     expect(carGlance(hass, config).charging).toBe(false);
-    expect([...root.querySelectorAll('.action .label')].map(n => n.textContent)).toContain('Charging');
+    expect([...root.querySelectorAll('.action .label')].map(n => n.textContent)).toContain('Lädt');
   });
   test('uses fresh reports of unchanged values, and never treats last_changed as data age', () => {
     const { hass, config, card, root } = mount();
@@ -455,7 +455,7 @@ describe('Wallbox readings alongside car telemetry', () => {
     expect(root.querySelector('.status')?.textContent).toContain('Last update 15h ago');
     expect(root.querySelector('.level')?.textContent).toBe('64');expect(root.querySelector('.range')?.textContent).toBe('212 km');
     expect(root.querySelector('.charge')?.textContent).toBe('Last reported charging');
-    expect(root.querySelector('.wallbox')?.textContent).toBe('Charging · 10.2 kW (wallbox)');
+    expect(root.querySelector('.wallbox')?.textContent).toBe('Lädt · 10.2 kW (wallbox)');
     expect(root.querySelector('.car')?.classList.contains('charging')).toBe(true);expect(carGlance(hass,config).charging).toBe(true);
     const charge=root.querySelectorAll<HTMLButtonElement>('.action')[2];charge.click();charge.click();await Promise.resolve();
     expect(calls).toEqual([['button','press',{entity_id:'button.vr3_laden_stopp'}]]);

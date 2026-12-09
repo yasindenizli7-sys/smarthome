@@ -113,11 +113,11 @@ describe('Electricity source DOM', () => {
     card.setConfig(config()); document.body.append(card); card.hass = hass; await settle();
     const root = card.shadowRoot as ShadowRoot;
     expect(root.querySelector('.flow-home .flow-value')?.textContent).toBe('500 W');
-    expect(root.querySelector('.flow-battery .flow-direction')?.textContent).toBe('Charging · 64%');
+    expect(root.querySelector('.flow-battery .flow-direction')?.textContent).toBe('Lädt · 64%');
     expect(root.querySelector('.flow-line.battery')?.getAttribute('data-direction')).toBe('reverse');
     expect(root.querySelector('.flow-line.charger')?.getAttribute('marker-end')).toBe('url(#energy-arrow)');
     expect(root.querySelector('.flow-line.solarBattery')?.hasAttribute('hidden')).toBe(false);
-    expect(root.querySelector('.flow-totals')?.textContent).toContain('Home consumption6 kWh');
+    expect(root.querySelector('.flow-totals')?.textContent).toContain('Hausverbrauch6 kWh');
     const count = requests.length, node = root.querySelector('.flow-map');
     card.hass = { ...hass, states: { ...hass.states } }; await settle();
     expect(requests.length).toBe(count); expect(root.querySelector('.flow-map')).toBe(node);
@@ -236,7 +236,7 @@ test('partial energy YAML merges optional live sensors with discovered Energy se
   const energy = home.shadowRoot.querySelector('flatwhite-energy-card');
   expect(energy).not.toBeNull();
   expect(energy.shadowRoot.querySelector('.flow-home .flow-value').textContent).toBe('500 W');
-  expect(home.shadowRoot.querySelector('[data-key="energy-export"]')?.textContent).toContain('Exporting');
+  expect(home.shadowRoot.querySelector('[data-key="energy-export"]')?.textContent).toContain('Speist ins Netz ein');
 });
 
 
@@ -249,7 +249,7 @@ describe('Battery SOC without power readings', () => {
     const card=document.createElement('flatwhite-energy-card') as any;
     card.setConfig(cfg);document.body.append(card);card.hass=hass;await settle();
     const root=card.shadowRoot as ShadowRoot;
-    expect(root.querySelector('.flow-battery .flow-value')?.textContent).toBe('Unavailable');
+    expect(root.querySelector('.flow-battery .flow-value')?.textContent).toBe('Nicht verfügbar');
     expect(root.querySelector('.flow-battery .flow-direction')?.textContent).toBe('64%');
     expect(root.querySelector('.flow-battery')?.textContent).not.toContain('Idle');
   });

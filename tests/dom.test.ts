@@ -174,7 +174,7 @@ describe('Electricity card: an identical update changes no DOM node', async () =
     card.hass = makeHass('1200');
     const targets = new Set(mo.takeRecords().map(r => r.target));
     mo.disconnect();
-    expect(live.textContent).toBe('1.2 kW now');
+    expect(live.textContent).toBe('1.2 kW jetzt');
     expect(targets.size === 1 && targets.has(live)).toBe(true);
   });
 });
@@ -630,12 +630,12 @@ describe('Lights grouped by room', async () => {
   test('a heading and an all on / off button per room', async () => {
     const { root, calls } = await setup('room');
     const section = root.querySelector('.lights-section')!;
-    expect([...section.querySelectorAll('.light-group h3')].map(h => h.textContent)).toEqual(['Kitchen', 'Living room', 'Other']);
+    expect([...section.querySelectorAll('.light-group h3')].map(h => h.textContent)).toEqual(['Kitchen', 'Living room', 'Sonstiges']);
     expect(section.querySelectorAll('.light-tile').length).toBe(4);
     const toggles = [...section.querySelectorAll<HTMLButtonElement>('.light-group .room-toggle')];
     expect(toggles.length).toBe(2);
     expect(toggles.map(t => t.classList.contains('on'))).toEqual([false, true]);
-    expect(toggles[1].getAttribute('aria-label')).toBe('Turn off all lights in Living room');
+    expect(toggles[1].getAttribute('aria-label')).toBe('Alle Lichter in Living room aus');
     toggles[1].click();
     await settle();
     expect(JSON.stringify(calls)).toContain('light.sofa');

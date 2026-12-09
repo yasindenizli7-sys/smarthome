@@ -935,6 +935,8 @@ export interface BalanceRoom {
   target?: number;
   /** Text statt Ventilbalken, z. B. für eine Fußbodenheizung: zeigt „an/aus" des climate */
   heater?: boolean;
+  /** input_select mit der Voreinstellung am Ventil (1–7, N): macht den Tipp konkret („5 → 6“) */
+  preset?: string;
 }
 /** Heizkurve der Therme als Notiz (input_number / input_datetime): Home Assistant steuert die Therme nicht, rechnet aber den Vorlauf mit. */
 export interface BalanceCurve { slope?: string; level?: string; room?: string; changed?: string; }
@@ -947,6 +949,12 @@ export function flowTemp(outside: number, room: number, slope: number, level: nu
 }
 
 type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'none';
+/** Nächste / vorige Voreinstellungsstufe (RA-N: 1–7, dann N = ganz offen). */
+export function presetStep(cur: string | undefined, dir: 1 | -1) {
+  const steps = ['1', '2', '3', '4', '5', '6', '7', 'N'];
+  const i = cur === undefined ? -1 : steps.indexOf(cur.toUpperCase());
+  return i < 0 ? undefined : steps[i + dir];
+}
 const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', none: '—' };
 type BalanceRow = { room: BalanceRoom; row: HTMLElement; dot: HTMLElement; verdict: HTMLElement; now: HTMLElement; goal: HTMLElement; fill?: HTMLElement; valve?: HTMLElement };
 
@@ -964,6 +972,7 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
   private chip?: HTMLElement;
   private hint?: HTMLElement;
   private curve?: { slope: HTMLElement; level: HTMLElement; room: HTMLElement; flow: HTMLElement; changed: HTMLElement };
+  private presets: { room: BalanceRoom; value: HTMLElement }[] = [];
   getCardSize() { return 2 + this.config.rooms.length; }
   setConfig(config: BalanceConfig) {
     if (!config?.rooms?.length) throw new Error('Bitte mindestens einen Raum angeben.');
@@ -1031,6 +1040,20 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
       if (!cv.room) this.curve.room.parentElement!.hidden = true;
       box.append(top, grid); card.append(box);
     }
+    this.presets = [];
+    const withPreset = this.config.rooms.filter(r => r.preset);
+    if (withPreset.length) {
+      const box = el('div', 'bal-curve');
+      const top = el('div', 'bal-curve-head');
+      top.append(el('span', 'bal-curve-title', 'Voreinstellung an den Ventilen'), el('span', 'bal-curve-when', '1–7 · N = ganz offen'));
+      const grid = el('div', 'bal-curve-grid');
+      for (const room of withPreset) {
+        const c = el('button', 'bal-cv'); c.type = 'button'; c.addEventListener('click', () => moreInfo(this, room.preset!));
+        const v = el('span', 'bal-cv-value'); c.append(el('span', 'bal-cv-label', room.name), v); grid.append(c);
+        this.presets.push({ room, value: v });
+      }
+      box.append(top, grid); card.append(box);
+    }
     card.append(this.hint);
   }
   update() {
@@ -1068,12 +1091,16 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     setText(this.statusNode!, problems === 0 ? (limit.length ? `Alles warm · ${names(limit)} am Limit` : 'Alle Räume warm genug') : `${problems} ${problems === 1 ? 'Raum braucht' : 'Räume brauchen'} Aufmerksamkeit`);
     this.card.dataset.state = cold.length ? 'cold' : warm.length ? 'warm' : 'ok';
     let tip: string;
-    if (cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'bekommt' : 'bekommen'} zu wenig Wasser: dort Voreinstellung +1 – oder die warmen Räume drosseln.`;
-    else if (warm.length) tip = `${names(warm)} ${warm.length === 1 ? 'schießt' : 'schießen'} übers Ziel: Voreinstellung −1, dann bleibt mehr für die anderen.`;
+    const preset = (name: string) => { const r = this.config.rooms.find(x => x.name === name); const p = r?.preset ? this.e(r.preset)?.state : undefined; return valid(p) ? p : undefined; };
+    const step = (l: { name: string }[], dir: 1 | -1) => l.map(x => { const p = preset(x.name), n = presetStep(p, dir); return p && n ? (l.length === 1 ? `${p} → ${n}` : `${x.name} ${p} → ${n}`) : x.name; }).join(', ');
+    const atMax = cold.filter(x => preset(x.name)?.toUpperCase() === 'N');
+    if (cold.length && atMax.length === cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'steht' : 'stehen'} schon auf N und ${cold.length === 1 ? 'bleibt' : 'bleiben'} zu kalt: ${this.config.curve?.level ? 'Niveau an der Therme +1' : 'Heizkurve an der Therme etwas anheben'}.`;
+    else if (cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'bekommt' : 'bekommen'} zu wenig Wasser: Voreinstellung ${step(cold.filter(x => !atMax.includes(x)), 1)}${cold.some(x => preset(x.name)) ? '' : ' +1'} – oder die warmen Räume drosseln.`;
+    else if (warm.length) tip = `${names(warm)} ${warm.length === 1 ? 'schießt' : 'schießen'} übers Ziel: Voreinstellung ${warm.some(x => preset(x.name)) ? step(warm, -1) : '−1'}, dann bleibt mehr für die anderen.`;
     else if (limit.length) tip = `${names(limit)} schafft das Ziel nur mit fast offenem Ventil – an kalten Tagen genau beobachten.`;
     else if (verdicts.length && verdicts.every(x => x.valve !== undefined && x.valve < 5)) tip = 'Gerade kein Heizbedarf – alle Ventile zu. Bewerten, wenn morgens alle Räume gleichzeitig heizen.';
     else tip = 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.';
-    if (cold.length && this.config.curve?.level) tip += ' Steht sie schon auf N: Niveau an der Therme +1.';
+    if (cold.length && atMax.length < cold.length && this.config.curve?.level && !cold.some(x => preset(x.name))) tip += ' Steht sie schon auf N: Niveau an der Therme +1.';
     if (out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
     setText(this.hint!, tip);
     if (this.curve) {
@@ -1087,7 +1114,8 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
       setText(this.curve.flow, flow === undefined ? '—' : `≈ ${comma(flow)}°`);
       const ch = cv.changed ? this.e(cv.changed) : undefined;
       const d = ch && valid(ch.state) ? new Date(ch.state.replace(' ', 'T')) : undefined;
-      setText(this.curve.changed, d && !Number.isNaN(d.getTime()) ? `geändert ${when(d)}` : '');
+      setText(this.curve.changed, d && !Number.isNaN(d.getTime()) ? `zuletzt verstellt ${when(d)}` : '');
     }
+    for (const p of this.presets) { const st = this.e(p.room.preset)?.state; setText(p.value, valid(st) ? (st!.toUpperCase() === 'N' ? 'N · offen' : `Stufe ${st}`) : '—'); }
   }
 }

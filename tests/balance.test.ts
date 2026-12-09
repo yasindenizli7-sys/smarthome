@@ -20,3 +20,12 @@ test('Heizkurve rechnet wie das Viessmann-Display (Neigung 1,3 · Niveau 0 · Ra
   const { flowTemp } = await import('../src/extras');
   expect([20, 10, 0, -10, -20].map(t => Math.round(flowTemp(t, 23, 1.3, 0)))).toEqual([28, 43, 55, 66, 78]);
 });
+
+test('Voreinstellung: eine Stufe auf oder ab, N ist das Ende', async () => {
+  const { presetStep } = await import('../src/extras');
+  expect(presetStep('5', 1)).toBe('6');
+  expect(presetStep('7', 1)).toBe('N');
+  expect(presetStep('N', 1)).toBeUndefined();
+  expect(presetStep('1', -1)).toBeUndefined();
+  expect(presetStep('6', -1)).toBe('5');
+});

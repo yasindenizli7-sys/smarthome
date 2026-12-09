@@ -193,7 +193,7 @@ export function placementEdit(card: ApplianceKey, room: string, found: string): 
 
 const CARD_NAMES: Record<CardKey, string> = {
   weather: 'Wetter', rooms: 'Räume', media: 'Musik & TV', coffee: 'Kaffee', tv: 'TV', lights: 'Lichter', climate: 'Heizung', dishwasher: 'Spülmaschine',
-  tesla: 'Auto', vacuum: 'Saugroboter', printer: '3D printer', network: 'Netzwerk', energy: 'Energie', camera: 'Kamera',
+  tesla: 'Auto', vacuum: 'Saugroboter', printer: '3D-Drucker', network: 'Netzwerk', energy: 'Energie', camera: 'Kamera',
 };
 
 /**
@@ -220,7 +220,7 @@ function editCards(main: HTMLElement, view: CustomiseView) {
     box.dataset.id = key;
     box.classList.toggle('hidden-card', isHidden);
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', isHidden ? `${name} (hidden from the overview)` : name);
+    box.setAttribute('aria-label', isHidden ? `${name} (in der Übersicht ausgeblendet)` : name);
     box.title = 'Ziehen zum Sortieren';
     const bar = el('div', 'card-edit-bar');
     const grip = el('span', 'card-grip');
@@ -228,7 +228,7 @@ function editCards(main: HTMLElement, view: CustomiseView) {
     grip.append(icon('mdi:drag'));
     const move = (to: number, cls: 'earlier' | 'later', glyph: string) => {
       const again = cls === 'earlier' ? to > 0 : to < shown.length - 1;
-      const b = button(`Move ${name} ${cls}`, glyph, () => reorder(moveItem(shown, at, to), `${sel} .card-move.${again ? cls : cls === 'earlier' ? 'later' : 'earlier'}`), `card-tool card-move ${cls}`);
+      const b = button(`${name} nach ${cls === 'earlier' ? 'vorn' : 'hinten'} schieben`, glyph, () => reorder(moveItem(shown, at, to), `${sel} .card-move.${again ? cls : cls === 'earlier' ? 'later' : 'earlier'}`), `card-tool card-move ${cls}`);
       b.disabled = to < 0 || to >= shown.length;
       return b;
     };
@@ -420,7 +420,7 @@ function roomSheet(page: HTMLElement, view: CustomiseView, draft: RoomDraft, foc
     iconInput.autocomplete = 'off';
     iconInput.spellcheck = false;
     iconInput.addEventListener('input', () => { draft.icon = iconInput!.value; iconInput!.setCustomValidity(''); });
-    iconField.append(el('span', '', 'Symbol'), iconInput, el('small', '', 'A Material Design icon, like mdi:sofa. Leave empty for the area’s icon.'));
+    iconField.append(el('span', '', 'Symbol'), iconInput, el('small', '', 'Ein Material-Design-Symbol, z. B. mdi:sofa. Leer lassen für das Symbol des Bereichs.'));
   }
 
   const showField = el('label', 'customise-check');
@@ -438,7 +438,7 @@ function roomSheet(page: HTMLElement, view: CustomiseView, draft: RoomDraft, foc
   const move = (to: number, cls: 'earlier' | 'later') => {
     // Keep focus on the same button for the next press, or on the other one once the room reaches the end.
     const again = cls === 'earlier' ? to > 0 : to < ids.length - 1;
-    const b = textButton(`Move ${cls}`, `customise-action room-move ${cls}`,
+    const b = textButton(cls === 'earlier' ? 'Nach vorn' : 'Nach hinten', `customise-action room-move ${cls}`,
       () => view.edit([orderEdit('roomOrder', moveItem(ids, at, to), view.areaRooms.map(r => r.id))], `.room-sheet .room-move.${again ? cls : cls === 'earlier' ? 'later' : 'earlier'}`));
     b.disabled = at < 0 || to < 0 || to >= ids.length;
     return b;
@@ -519,9 +519,9 @@ function customiseBar(view: CustomiseView): HTMLElement {
 }
 
 const FALLBACK_TEXT: Record<Exclude<SaveFallback['reason'], 'error'>, [string, string]> = {
-  'yaml-mode': ['Dieses Dashboard wird in YAML gepflegt', "Home Assistant can't save it from here. Paste this into the Flatwhite card's YAML instead."],
-  'not-found': ["Karte nicht gefunden", "The dashboard's saved config has no Flatwhite home card to change. Paste this into the card's YAML instead."],
-  'several': ['Mehr als eine Flatwhite-Karte', "This dashboard has several Flatwhite home cards, so it isn't clear which to change. Paste this into the right card's YAML."],
+  'yaml-mode': ['Dieses Dashboard wird in YAML gepflegt', 'Home Assistant kann es von hier aus nicht speichern. Füge das stattdessen ins YAML der Flatwhite-Karte ein.'],
+  'not-found': ["Karte nicht gefunden", 'In der gespeicherten Konfiguration des Dashboards gibt es keine Flatwhite-Karte zum Ändern. Füge das stattdessen ins YAML der Karte ein.'],
+  'several': ['Mehr als eine Flatwhite-Karte', 'Dieses Dashboard hat mehrere Flatwhite-Karten, daher ist unklar, welche geändert werden soll. Füge das ins YAML der richtigen Karte ein.'],
 };
 
 function fallbackSheet(fallback: SaveFallback, close: () => void) {

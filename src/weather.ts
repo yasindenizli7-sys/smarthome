@@ -257,6 +257,6 @@ export class FlatwhiteWeatherCard extends HTMLElement {
       setAttr(dot, 'title', `Jetzt ${Math.round(current)}°`);
     }
     n.days.hidden = !days.length;
-    setAttr(n.card, 'aria-label', `Weather: ${n.temp.textContent}${unit.replace('°', '')}, ${n.cond.textContent}`);
+    setAttr(n.card, 'aria-label', `Wetter: ${n.temp.textContent}${unit.replace('°', '')}, ${n.cond.textContent}`);
   }
 }

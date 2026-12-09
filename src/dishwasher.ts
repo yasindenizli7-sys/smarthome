@@ -15,18 +15,18 @@ export interface DishwasherConfig {
 }
 
 const PROGRAMS: Record<string, string> = {
-  intensiv_70: 'Intensive 70°', auto_2: 'Auto', eco_50: 'Eco 50°', pre_rinse: 'Pre-rinse',
-  quick_65: 'Quick 65°', quick_45: 'Quick 45°', machine_care: 'Machine care', glas_40: 'Glass 40°', night_wash: 'Silence',
+  intensiv_70: 'Intensiv 70°', auto_2: 'Auto', eco_50: 'Eco 50°', pre_rinse: 'Vorspülen',
+  quick_65: 'Kurz 65°', quick_45: 'Kurz 45°', machine_care: 'Maschinenpflege', glas_40: 'Glas 40°', night_wash: 'Leise',
 };
 const OPTIONS: [string, string, string][] = [
-  ['extra_dry', 'Extra dry', 'mdi:weather-sunny'],
+  ['extra_dry', 'Extra trocken', 'mdi:weather-sunny'],
   ['vario_speed', 'Speed+', 'mdi:fast-forward'],
-  ['intensive_zone', 'Intensive zone', 'mdi:arrow-collapse-down'],
+  ['intensive_zone', 'Intensivzone', 'mdi:arrow-collapse-down'],
   ['hygiene', 'Hygiene+', 'mdi:shield-check-outline'],
 ];
 const STATE: Record<string, string> = {
-  inactive: 'Aus', ready: 'Ready', delayedstart: 'Delayed start', run: 'Washing', pause: 'Paused',
-  actionrequired: 'Needs attention', finished: 'Finished', error: 'Error', aborting: 'Stopping',
+  inactive: 'Aus', ready: 'Bereit', delayedstart: 'Startet später', run: 'Spült', pause: 'Pausiert',
+  actionrequired: 'Braucht Hilfe', finished: 'Fertig', error: 'Fehler', aborting: 'Bricht ab',
 };
 const CONFIRM_MS = 4000;
 
@@ -49,7 +49,7 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: DishwasherConfig) {
-    if (!config.prefix) throw new Error('Set the dishwasher entity prefix, e.g. "dishwasher".');
+    if (!config.prefix) throw new Error('Bitte das Präfix der Spülmaschinen-Entitäten angeben, z. B. "dishwasher".');
     this.config = { ...config };
     this.build();
     this.update();
@@ -107,7 +107,7 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
 
     this.nodes.programs = el('div', 'programs');
     this.nodes.programs.setAttribute('role', 'radiogroup');
-    this.nodes.programs.setAttribute('aria-label', 'Program');
+    this.nodes.programs.setAttribute('aria-label', 'Programm');
 
     const options = el('div', 'options');
     for (const [key, label, glyph] of OPTIONS) {
@@ -149,7 +149,7 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
     try {
       await this.data.callService(domain, service, data);
     } catch (err) {
-      const message = `The dishwasher didn't respond: ${(err as Error)?.message || 'nochmal versuchen'}`;
+      const message = `Die Spülmaschine hat nicht reagiert: ${(err as Error)?.message || 'bitte nochmal versuchen'}`;
       this.setError(message);
       emitError(this, message);
     } finally {
@@ -162,7 +162,7 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
 
   private start() {
     const program = this.selected();
-    if (!program || program === 'unknown') { this.setError('Pick a program first.'); return; }
+    if (!program || program === 'unknown') { this.setError('Bitte zuerst ein Programm wählen.'); return; }
     return this.call('select', 'select_option', { entity_id: this.eid('select', 'active_program'), option: program });
   }
 
@@ -206,21 +206,21 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
     if (running && !Number.isNaN(finish.getTime())) {
       const mins = Math.max(0, Math.round((finish.getTime() - Date.now()) / 60000));
       const at = new Intl.DateTimeFormat(this.data.locale?.language || navigator.language, { hour: '2-digit', minute: '2-digit' }).format(finish);
-      detail = `${mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`} left · done at ${at}`;
+      detail = `noch ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`} · fertig um ${at}`;
     } else if (op === 'finished') detail = 'Bereit zum Ausräumen';
-    else if (!running && !remote && op !== 'unavailable') detail = 'Turn on Remote Start on the dishwasher to start it from here';
+    else if (!running && !remote && op !== 'unavailable') detail = 'Fernstart an der Spülmaschine einschalten, dann lässt sie sich hier starten';
     setText(n.detail, detail);
     n.detail.hidden = !detail;
 
     // Home Connect reports refill warnings as enum event sensors (present / confirmed / off).
     for (const [node, suffixes, label] of [
-      [n.salt, ['salt_nearly_empty', 'salt_lack', 'program_blocked_salt_lack'], 'Salt'],
-      [n.rinseAid, ['rinse_aid_nearly_empty', 'rinse_aid_lack'], 'Rinse aid'],
+      [n.salt, ['salt_nearly_empty', 'salt_lack', 'program_blocked_salt_lack'], 'Salz'],
+      [n.rinseAid, ['rinse_aid_nearly_empty', 'rinse_aid_lack'], 'Klarspüler'],
     ] as const) {
       // Only an active warning is shown. Home Connect marks every entity unavailable whenever the
       // dishwasher drops off Wi-Fi, which many do when switched off, so "unavailable" isn't news.
       const active = suffixes.some(suffix => ['present', 'confirmed'].includes(this.e('sensor', suffix)?.state ?? ''));
-      const message = active ? `${label} needs refilling` : '';
+      const message = active ? `${label} nachfüllen` : '';
       setText(node, message);
       node.hidden = !message;
     }
@@ -230,9 +230,9 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
     n.ring.classList.toggle('show-percent', running && !Number.isNaN(progress));
     n.ring.hidden = !running && op !== 'finished';
     setText(n.percent, `${Math.round(pct)}%`);
-    n.ring.setAttribute('aria-label', running ? `${Math.round(pct)}% done` : STATE[op] ?? op);
+    n.ring.setAttribute('aria-label', running ? `${Math.round(pct)}% geschafft` : STATE[op] ?? op);
 
-    setText(n.door, door === 'open' ? 'Tür offen' : door === 'locked' ? 'Locked' : door === 'closed' ? 'Tür zu' : '');
+    setText(n.door, door === 'open' ? 'Tür offen' : door === 'locked' ? 'Verriegelt' : door === 'closed' ? 'Tür zu' : '');
     n.door.hidden = !n.door.textContent;
     n.door.classList.toggle('warn', door === 'open');
 
@@ -270,13 +270,13 @@ export class FlatwhiteDishwasherCard extends HTMLElement {
     }
 
     const startBtn = n.start as HTMLButtonElement;
-    const startLabel = running ? (op === 'pause' ? 'Paused' : 'Running') : 'Start';
+    const startLabel = running ? (op === 'pause' ? 'Pausiert' : 'Läuft') : 'Start';
     setChildren(startBtn, startLabel, () => [icon(running ? 'mdi:progress-clock' : 'mdi:play'), el('span', '', startLabel)]);
     startBtn.disabled = running || this.busy || !live || !remote || door === 'open' || op === 'unavailable';
 
     const confirming = Date.now() - this.confirmStop < CONFIRM_MS;
     const stopBtn = n.stop as HTMLButtonElement;
-    const stopLabel = confirming ? 'Tap to stop' : 'Stop';
+    const stopLabel = confirming ? 'Nochmal tippen' : 'Stopp';
     setChildren(stopBtn, stopLabel, () => [icon('mdi:stop'), el('span', '', stopLabel)]);
     stopBtn.classList.toggle('confirm', confirming);
     stopBtn.disabled = !running || this.busy || !live;

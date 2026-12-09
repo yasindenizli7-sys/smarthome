@@ -32,10 +32,10 @@ const KEY_WARN_DAYS = 14;
 
 function ago(ms: number) {
   const m = Math.round(ms / 60000);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return `vor ${m} min`;
   const h = Math.round(m / 60);
-  if (h < 48) return `${h}h ago`;
-  return `${Math.round(h / 24)} days ago`;
+  if (h < 48) return `vor ${h} Std.`;
+  return `vor ${Math.round(h / 24)} Tagen`;
 }
 
 export class FlatwhiteNetworkCard extends HTMLElement {
@@ -116,7 +116,7 @@ export class FlatwhiteNetworkCard extends HTMLElement {
     this.nodes.speedWhen = el('span', 'caption');
     this.nodes.run = el('button', 'link');
     (this.nodes.run as HTMLButtonElement).type = 'button';
-    this.nodes.run.textContent = 'Run test';
+    this.nodes.run.textContent = 'Test starten';
     this.nodes.run.addEventListener('click', () => void this.runTest());
     cap.append(this.nodes.speedWhen, this.nodes.run);
     speed.append(grid, cap);
@@ -132,12 +132,12 @@ export class FlatwhiteNetworkCard extends HTMLElement {
     dText.append(this.nodes.dnsTitle, this.nodes.dnsSub);
     this.nodes.pause = el('button', 'pill');
     (this.nodes.pause as HTMLButtonElement).type = 'button';
-    this.nodes.pause.textContent = 'Pause 5 min';
+    this.nodes.pause.textContent = '5 min pausieren';
     this.nodes.pause.addEventListener('click', () => void this.call('button', 'press', { entity_id: `button.${this.config.dns}_disable_ad_blocking_for_5_minutes` }));
     this.nodes.toggle = el('button', 'toggle');
     (this.nodes.toggle as HTMLButtonElement).type = 'button';
     this.nodes.toggle.setAttribute('role', 'switch');
-    this.nodes.toggle.setAttribute('aria-label', 'Ad blocking');
+    this.nodes.toggle.setAttribute('aria-label', 'Werbeblocker');
     this.nodes.toggle.append(el('span', 'knob'));
     this.nodes.toggle.addEventListener('click', () => {
       const on = this.s(`switch.${this.config.dns}_enable_ad_blocking`)?.state === 'on';
@@ -205,9 +205,9 @@ export class FlatwhiteNetworkCard extends HTMLElement {
     const known = !!ping && !['unavailable', 'unknown'].includes(ping.state);
     n.status.hidden = !ping;
     n.card.dataset.internet = known ? (up ? 'up' : 'down') : 'unknown';
-    setText(n.statusText, !known ? 'Checking…' : up
-      ? ['Online', Number.isFinite(rtt) ? `${Math.round(rtt)} ms` : '', Number.isFinite(loss) && loss > 0 ? `${Math.round(loss)}% loss` : ''].filter(Boolean).join(' · ')
-      : 'Internet down');
+    setText(n.statusText, !known ? 'Prüfe…' : up
+      ? ['Online', Number.isFinite(rtt) ? `${Math.round(rtt)} ms` : '', Number.isFinite(loss) && loss > 0 ? `${Math.round(loss)}% Verlust` : ''].filter(Boolean).join(' · ')
+      : 'Internet weg');
 
     // Speed.
     const sp = this.config.speedtest;
@@ -221,9 +221,9 @@ export class FlatwhiteNetworkCard extends HTMLElement {
       if (Number.isFinite(t)) last = Math.max(last, t);
     }
     if (this.testing && last > this.testing) this.testing = 0;
-    setText(n.run, this.testing ? 'Testing…' : 'Run test');
+    setText(n.run, this.testing ? 'Teste…' : 'Test starten');
     (n.run as HTMLButtonElement).disabled = !!this.testing;
-    setText(n.speedWhen, last ? `Speed test · ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(last))}` : 'Speed test · waiting for the first run');
+    setText(n.speedWhen, last ? `Speedtest · ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(last))}` : 'Speedtest · wartet auf den ersten Lauf');
 
     // Ad blocking.
     const dp = this.config.dns;
@@ -234,9 +234,9 @@ export class FlatwhiteNetworkCard extends HTMLElement {
       const total = Number(this.s(`sensor.${dp}_total_queries`)?.state);
       const blocked = Number(this.s(`sensor.${dp}_blocked_queries`)?.state);
       const fmt = new Intl.NumberFormat(locale);
-      setText(n.dnsTitle, on ? 'Ad blocking on' : sw.state === 'off' ? 'Ad blocking paused' : 'Ad blocking');
+      setText(n.dnsTitle, on ? 'Werbeblocker an' : sw.state === 'off' ? 'Werbeblocker pausiert' : 'Werbeblocker');
       setText(n.dnsSub, Number.isFinite(blocked) && Number.isFinite(total) && total > 0
-        ? `${fmt.format(blocked)} blocked in 24h · ${Math.round((blocked / total) * 100)}%`
+        ? `${fmt.format(blocked)} blockiert in 24 h · ${Math.round((blocked / total) * 100)}%`
         : 'Technitium');
       n.dns.classList.toggle('off', !on);
       n.toggle.classList.toggle('on', on);
@@ -261,17 +261,17 @@ export class FlatwhiteNetworkCard extends HTMLElement {
       const noExpiry = this.s(`binary_sensor.${r.device.prefix}_key_expiry_disabled`)?.state === 'on';
       const days = Number.isFinite(expires) ? Math.ceil((expires - Date.now()) / 86400000) : NaN;
       const update = this.s(`binary_sensor.${r.device.prefix}_client`)?.state === 'on';
-      let sub = unavailable ? 'Nicht verfügbar' : isOn ? (r.device.role || 'Online') : `Last seen ${ago(Date.now() - t)}`;
+      let sub = unavailable ? 'Nicht verfügbar' : isOn ? (r.device.role || 'Online') : `Zuletzt gesehen ${ago(Date.now() - t)}`;
       let warn = false;
-      if (!noExpiry && Number.isFinite(days) && days <= 0) { sub = 'Key expired'; warn = true; }
-      else if (!noExpiry && Number.isFinite(days) && days <= KEY_WARN_DAYS) { sub += ` · key expires in ${days} day${days === 1 ? '' : 's'}`; warn = true; }
-      else if (update && isOn) sub = 'Update available';
+      if (!noExpiry && Number.isFinite(days) && days <= 0) { sub = 'Schlüssel abgelaufen'; warn = true; }
+      else if (!noExpiry && Number.isFinite(days) && days <= KEY_WARN_DAYS) { sub += ` · Schlüssel läuft in ${days} ${days === 1 ? 'Tag' : 'Tagen'} ab`; warn = true; }
+      else if (update && isOn) sub = 'Update verfügbar';
       setText(r.sub, sub);
       r.row.classList.toggle('on', isOn);
       r.row.classList.toggle('warn', warn);
       r.dot.title = isOn ? 'Online' : 'Offline';
     }
     n.tailscale.hidden = !shown;
-    setText(n.tsSummary, shown ? `${online} of ${shown} online` : '');
+    setText(n.tsSummary, shown ? `${online} von ${shown} online` : '');
   }
 }

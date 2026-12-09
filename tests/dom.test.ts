@@ -471,7 +471,7 @@ describe('Appliance cards: an identical update changes no DOM node', async () =>
     expect(error.hidden).toBe(true);
     root.querySelector<HTMLButtonElement>('.primary')!.click();
     await settle();
-    expect(error.textContent).toContain("The vacuum didn't respond");
+    expect(error.textContent).toContain('Der Saugroboter hat nicht reagiert');
     expect(chip.textContent).toBe('Water tank dry');
     states['sensor.robo_error'].state = 'None';
     card.hass = {...hass};
@@ -577,18 +577,18 @@ describe('Dishwasher refill warnings', async () => {
     card.hass=hass;
     const root=card.shadowRoot as ShadowRoot;
     const warnings=()=>[...root.querySelectorAll<HTMLElement>('.supply-warning')];
-    expect(warnings()[0].textContent).toBe('Salt needs refilling');
+    expect(warnings()[0].textContent).toBe('Salz nachfüllen');
     // Unavailable (the dishwasher is off Wi-Fi) isn't a warning.
     expect(warnings()[1].hidden).toBe(true);
     states['sensor.kitchen_salt_nearly_empty']={state:'off',attributes:{}};
     states['sensor.kitchen_rinse_aid_nearly_empty']={state:'confirmed',attributes:{}};
     card.hass={...hass,states:{...states}};
     expect(warnings()[0].hidden).toBe(true);
-    expect(warnings()[1].textContent).toBe('Rinse aid needs refilling');
+    expect(warnings()[1].textContent).toBe('Klarspüler nachfüllen');
     states['sensor.kitchen_salt_lack']={state:'present',attributes:{}};
     states['sensor.kitchen_rinse_aid_nearly_empty']={state:'off',attributes:{}};
     card.hass={...hass,states:{...states}};
-    expect(warnings()[0].textContent).toBe('Salt needs refilling');
+    expect(warnings()[0].textContent).toBe('Salz nachfüllen');
     expect(warnings()[1].hidden).toBe(true);
     card.hass={...hass,states:{}};
     expect(warnings().every(n=>n.hidden)).toBe(true);

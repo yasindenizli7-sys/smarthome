@@ -17,8 +17,8 @@ export interface PrinterConfig {
 }
 
 const STATUS: Record<string, string> = {
-  running: 'Druckt', pause: 'Paused', finish: 'Finished', failed: 'Failed', idle: 'Ruht',
-  prepare: 'Preparing', slicing: 'Slicing', init: 'Starting', offline: 'Offline', unknown: 'Unknown',
+  running: 'Druckt', pause: 'Pausiert', finish: 'Fertig', failed: 'Fehlgeschlagen', idle: 'Ruht',
+  prepare: 'Bereitet vor', slicing: 'Slicen', init: 'Startet', offline: 'Offline', unknown: 'Unbekannt',
 };
 const ACTIVE = new Set(['running', 'pause', 'prepare', 'slicing', 'init']);
 const CONFIRM_MS = 4000;
@@ -44,7 +44,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: PrinterConfig) {
-    if (!config.prefix) throw new Error('Set the printer entity prefix, e.g. "p1s_01p00a3b0800406".');
+    if (!config.prefix) throw new Error('Bitte das Präfix der Drucker-Entitäten angeben, z. B. "p1s_01p00a3b0800406".');
     this.config = { ...config };
     this.build();
     this.update();
@@ -113,7 +113,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
 
     // Temperatures.
     const temps = el('div', 'temps');
-    for (const [key, label, glyph] of [['nozzle', 'Nozzle', 'mdi:printer-3d-nozzle-heat-outline'], ['bed', 'Bed', 'mdi:radiator']] as const) {
+    for (const [key, label, glyph] of [['nozzle', 'Düse', 'mdi:printer-3d-nozzle-heat-outline'], ['bed', 'Druckbett', 'mdi:radiator']] as const) {
       const t = el('div', 'temp');
       const l = el('span', 'temp-label');
       l.append(icon(glyph), el('span', '', label));
@@ -143,7 +143,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
       actions.append(wrap);
       return b;
     };
-    this.nodes.light = mk('light-btn', 'mdi:lightbulb-outline', 'Light', () => {
+    this.nodes.light = mk('light-btn', 'mdi:lightbulb-outline', 'Licht', () => {
       const on = this.e('light', 'chamber_light')?.state === 'on';
       void this.call('light', on ? 'turn_off' : 'turn_on', { entity_id: this.eid('light', 'chamber_light') });
     });
@@ -152,7 +152,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
       const paused = this.st('print_status') === 'pause';
       void this.call('button', 'press', { entity_id: this.eid('button', paused ? 'resume_printing' : 'pause_printing') });
     });
-    this.nodes.stop = mk('stop-btn', 'mdi:stop', 'Stop', () => void this.stop());
+    this.nodes.stop = mk('stop-btn', 'mdi:stop', 'Stopp', () => void this.stop());
 
     this.nodes.error = el('p', 'error');
     this.nodes.error.setAttribute('role', 'alert');
@@ -175,7 +175,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
     try {
       await this.data.callService(domain, service, data);
     } catch (err) {
-      const message = `The printer didn't respond: ${(err as Error)?.message || 'nochmal versuchen'}`;
+      const message = `Der Drucker hat nicht reagiert: ${(err as Error)?.message || 'bitte nochmal versuchen'}`;
       this.setError(message);
       emitError(this, message);
     } finally {
@@ -228,7 +228,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
     const locale = this.data.locale?.language || navigator.language;
 
     n.card.dataset.state = status;
-    setText(n.name, this.config.name || this.st('printer_name') || 'Printer');
+    setText(n.name, this.config.name || this.st('printer_name') || 'Drucker');
     const label = STATUS[status] ?? words(status);
     setText(n.status, [online ? label : 'Offline', hasTask && status !== 'idle' ? task : ''].filter(Boolean).join(' · '));
 
@@ -236,17 +236,17 @@ export class FlatwhitePrinterCard extends HTMLElement {
     if (active && status !== 'pause') {
       const mins = Number.isFinite(hoursLeft) ? Math.round(hoursLeft * 60) : NaN;
       const at = !Number.isNaN(end.getTime()) ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(end) : '';
-      if (status === 'running' && Number.isFinite(mins) && mins > 0) detail = `${mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`} left${at ? ` · done at ${at}` : ''}`;
+      if (status === 'running' && Number.isFinite(mins) && mins > 0) detail = `noch ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}${at ? ` · fertig um ${at}` : ''}`;
       else if (stage !== 'idle') detail = words(stage);
-    } else if (status === 'pause') detail = stage.startsWith('paused_') ? words(stage.replace(/^paused_/, '')) : 'Paused';
-    else if (status === 'finish' && !Number.isNaN(end.getTime())) detail = `Finished at ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(end)}`;
-    else if (status === 'finish') detail = 'Ready for the next print';
-    else if (online) detail = 'Ready to print';
+    } else if (status === 'pause') detail = stage.startsWith('paused_') ? words(stage.replace(/^paused_/, '')) : 'Pausiert';
+    else if (status === 'finish' && !Number.isNaN(end.getTime())) detail = `Fertig um ${new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(end)}`;
+    else if (status === 'finish') detail = 'Bereit für den nächsten Druck';
+    else if (online) detail = 'Bereit zum Drucken';
     setText(n.detail, detail);
     n.detail.hidden = !detail;
 
     const hms = this.e('binary_sensor', 'hms_errors')?.state === 'on' || this.e('binary_sensor', 'print_error')?.state === 'on';
-    setText(n.chip, hms ? 'Needs attention' : online ? '' : 'Offline');
+    setText(n.chip, hms ? 'Braucht Hilfe' : online ? '' : 'Offline');
     n.chip.hidden = !n.chip.textContent;
     n.chip.classList.toggle('warn', hms);
 
@@ -268,9 +268,9 @@ export class FlatwhitePrinterCard extends HTMLElement {
     img.hidden = !pic;
     n.stage.classList.toggle('camera', useCamera);
     n.stage.hidden = !pic;
-    setText(n.badge, useCamera ? 'Live' : pic && active ? 'Model' : '');
+    setText(n.badge, useCamera ? 'Live' : pic && active ? 'Modell' : '');
     n.badge.hidden = !n.badge.textContent;
-    n.stage.setAttribute('aria-label', useCamera ? 'Camera. Tap to show the model' : 'Model preview');
+    n.stage.setAttribute('aria-label', useCamera ? 'Kamera. Antippen zeigt das Modell' : 'Modellvorschau');
     (n.stage as HTMLButtonElement).disabled = !active;
 
     // Progress.
@@ -278,7 +278,7 @@ export class FlatwhitePrinterCard extends HTMLElement {
     n.progress.hidden = !showProgress;
     n.fill.style.width = `${status === 'finish' ? 100 : progress}%`;
     setText(n.pct, `${Math.round(status === 'finish' ? 100 : progress)}%`);
-    setText(n.layers, Number.isFinite(layer) && Number.isFinite(layers) && layers > 0 ? `Layer ${layer} of ${layers}` : '');
+    setText(n.layers, Number.isFinite(layer) && Number.isFinite(layers) && layers > 0 ? `Schicht ${layer} von ${layers}` : '');
 
     // Temperatures.
     for (const key of ['nozzle', 'bed'] as const) {
@@ -303,10 +303,10 @@ export class FlatwhitePrinterCard extends HTMLElement {
         const dot = el('span', 'swatch');
         const colour = swatch(a.color);
         if (colour) dot.style.setProperty('--c', colour);
-        const name = empty ? 'Empty' : String(a.name || t.state).replace(/^Bambu\s+/, '');
+        const name = empty ? 'Leer' : String(a.name || t.state).replace(/^Bambu\s+/, '');
         const remain = Number(a.remain);
         slot.append(dot, el('span', 'slot-name', name), el('span', 'slot-meta', empty ? `Slot ${a.slot ?? i + 1}` : remain >= 0 ? `${remain}%` : String(a.type || '')));
-        slot.title = empty ? `Slot ${a.slot ?? i + 1}: empty` : `${a.name || t.state}${remain >= 0 ? `, ${remain}% left` : ''}`;
+        slot.title = empty ? `Slot ${a.slot ?? i + 1}: leer` : `${a.name || t.state}${remain >= 0 ? `, noch ${remain}%` : ''}`;
         return slot;
       }));
     }
@@ -323,12 +323,12 @@ export class FlatwhitePrinterCard extends HTMLElement {
     n.pause.parentElement!.hidden = !canPause || !active;
     const paused = status === 'pause';
     setChildren(n.pause, String(paused), () => [icon(paused ? 'mdi:play' : 'mdi:pause')]);
-    setText(n.pause.parentElement!.querySelector('.action-label')!, paused ? 'Resume' : 'Pause');
+    setText(n.pause.parentElement!.querySelector('.action-label')!, paused ? 'Weiter' : 'Pause');
     (n.pause as HTMLButtonElement).disabled = !live || this.busy;
     const confirming = Date.now() - this.confirmStop < CONFIRM_MS;
     n.stop.parentElement!.hidden = !this.e('button', 'stop_printing') || !active;
     n.stop.classList.toggle('confirm', confirming);
-    setText(n.stop.parentElement!.querySelector('.action-label')!, confirming ? 'Tap again' : 'Stop');
+    setText(n.stop.parentElement!.querySelector('.action-label')!, confirming ? 'Nochmal tippen' : 'Stopp');
     (n.stop as HTMLButtonElement).disabled = !live || this.busy;
   }
 }

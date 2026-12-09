@@ -68,7 +68,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
   static getStubConfig() { return { statistic: '' }; }
 
   setConfig(config: EnergyConfig) {
-    if (!config?.statistic) throw Error('Set statistic to your grid consumption (as chosen in Settings → Energy).');
+    if (!config?.statistic) throw Error('Bitte unter „statistic“ den Netzbezug angeben (wie unter Einstellungen → Energie gewählt).');
     const changed = config.statistic !== this.config.statistic || config.cost !== this.config.cost;
     this.config = { ...config };
     if (changed) { this.fetchedAt = 0; this.hourly = []; this.daily = []; this.costDaily = []; this.windows.clear(); this.dailyFrom = 0; }
@@ -339,8 +339,8 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     const pct = comparePct(sum, before);
     n.compare.hidden = pct === null;
     if (pct !== null) {
-      const what = `the previous ${count} days`;
-      setText(n.compare, Math.abs(pct) < 5 ? `Etwa gleich wie ${what}` : `${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} ${what}`);
+      const what = `die ${count} Tage davor`;
+      setText(n.compare, Math.abs(pct) < 5 ? `Etwa gleich wie ${what}` : `${Math.abs(pct)}% ${pct < 0 ? 'weniger' : 'mehr'} als ${what}`);
       n.compare.dataset.trend = Math.abs(pct) < 5 ? 'same' : pct < 0 ? 'down' : 'up';
     }
     const inWindow = new Set(range.shown.days);
@@ -370,7 +370,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
       const b = n.rangeBars.children[i] as HTMLElement;
       const [stack, tag] = Array.from(b.children) as HTMLElement[];
       setAttr(b, 'data-day', String(d.day));
-      const split = this.config.bands === false || !d.total ? '' : ` · night ${fmt(d.bands.night)} · day ${fmt(d.bands.day)} · peak ${fmt(d.bands.peak)}`;
+      const split = this.config.bands === false || !d.total ? '' : ` · Nacht ${fmt(d.bands.night)} · Tag ${fmt(d.bands.day)} · Spitze ${fmt(d.bands.peak)}`;
       const text = `${long.format(d.day)} · ${d.hasData ? `${fmt(d.total)} kWh${split}` : 'kein Wert'}`;
       setAttr(b, 'title', text);
       setAttr(b, 'aria-label', text);
@@ -391,7 +391,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     });
     setStyleProp(n.avg, '--h', `${(sum.average / top) * 100}%`);
     setAttr(n.avg, 'title', `Ø ${fmt(sum.average)} kWh pro Tag`);
-    setAttr(n.avg, 'data-label', `avg ${fmt(sum.average)}`);
+    setAttr(n.avg, 'data-label', `Ø ${fmt(sum.average)}`);
     this.showSelection(n.range, n.rangeBars);
     const labels = sum.days.map((d, i) => count === 7 ? weekday.format(d.day) : (count - 1 - i) % 5 === 0 ? dayNum.format(d.day) : '');
     setChildren(n.rangeLabels, JSON.stringify(labels), () => labels.map(t => el('span', '', t)));
@@ -483,7 +483,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     n.compare.hidden = !complete || before.length < 5 || !usual;
     if (!n.compare.hidden) {
       const pct = Math.round((dayTotal / usual - 1) * 100);
-      setText(n.compare, Math.abs(pct) < 5 ? `Etwa üblich: ${fmt(usual)} kWh` : `${Math.abs(pct)}% ${pct < 0 ? 'below' : 'above'} your usual ${fmt(usual)} kWh`);
+      setText(n.compare, Math.abs(pct) < 5 ? `Etwa üblich: ${fmt(usual)} kWh` : `${Math.abs(pct)}% ${pct < 0 ? 'unter' : 'über'} deinen üblichen ${fmt(usual)} kWh`);
       n.compare.dataset.trend = Math.abs(pct) < 5 ? 'same' : pct < 0 ? 'down' : 'up';
     }
     const cost = this.costDaily.find(d => startOfDay(d.start) === day)?.change;
@@ -513,7 +513,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
       setAttr(col, 'title', text);
       setAttr(col, 'aria-label', text);
     });
-    setAttr(n.hourBars, 'aria-label', `Busiest hour ${String(perHour.indexOf(peakHour)).padStart(2, '0')}:00`);
+    setAttr(n.hourBars, 'aria-label', `Stärkste Stunde ${String(perHour.indexOf(peakHour)).padStart(2, '0')}:00 Uhr`);
     this.renderBands(sums, hours.length ? dayTotal : 0, fmt);
     this.showSelection(n.hours, n.hourBars);
 

@@ -18,20 +18,20 @@ export interface VacuumConfig {
 interface Room { id: number; name: string; icon?: string }
 
 const SETTINGS: { key: string; label: string; glyph: string; names: Record<string, string> }[] = [
-  { key: 'suction_level', label: 'Suction', glyph: 'mdi:fan', names: { quiet: 'Ruhig', standard: 'Standard', strong: 'Strong', turbo: 'Turbo' } },
-  { key: 'mop_pad_humidity', label: 'Water', glyph: 'mdi:water-outline', names: { slightly_dry: 'Slightly dry', moist: 'Moist', wet: 'Wet' } },
-  { key: 'cleaning_route', label: 'Route', glyph: 'mdi:vector-polyline', names: { quick: 'Quick', standard: 'Standard', intensive: 'Intensive', deep: 'Deep' } },
+  { key: 'suction_level', label: 'Saugkraft', glyph: 'mdi:fan', names: { quiet: 'Ruhig', standard: 'Standard', strong: 'Stark', turbo: 'Turbo' } },
+  { key: 'mop_pad_humidity', label: 'Wasser', glyph: 'mdi:water-outline', names: { slightly_dry: 'Leicht feucht', moist: 'Feucht', wet: 'Nass' } },
+  { key: 'cleaning_route', label: 'Route', glyph: 'mdi:vector-polyline', names: { quick: 'Schnell', standard: 'Standard', intensive: 'Intensiv', deep: 'Gründlich' } },
 ];
 const MODES: { value: string; label: string; glyph: string }[] = [
-  { value: 'sweeping', label: 'Vacuum', glyph: 'mdi:broom' },
-  { value: 'mopping', label: 'Mop', glyph: 'mdi:water' },
+  { value: 'sweeping', label: 'Saugen', glyph: 'mdi:broom' },
+  { value: 'mopping', label: 'Wischen', glyph: 'mdi:water' },
   { value: 'sweeping_and_mopping', label: 'Beide', glyph: 'mdi:broom' },
-  { value: 'mopping_after_sweeping', label: 'Then mop', glyph: 'mdi:water-plus' },
+  { value: 'mopping_after_sweeping', label: 'Dann wischen', glyph: 'mdi:water-plus' },
 ];
 
 const STATUS: Record<string, string> = {
-  docked: 'Docked', cleaning: 'Cleaning', paused: 'Paused', returning: 'Heading home',
-  idle: 'Ruht', error: 'Needs attention', unavailable: 'Nicht verfügbar',
+  docked: 'In der Station', cleaning: 'Putzt', paused: 'Pausiert', returning: 'Fährt zurück',
+  idle: 'Ruht', error: 'Braucht Hilfe', unavailable: 'Nicht verfügbar',
 };
 
 /** The integration exposes rooms as a Python-repr string; turn it into data without eval. */
@@ -64,7 +64,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: VacuumConfig) {
-    if (!config.entity?.startsWith('vacuum.')) throw new Error('Select a vacuum entity.');
+    if (!config.entity?.startsWith('vacuum.')) throw new Error('Bitte eine Saugroboter-Entität (vacuum.*) auswählen.');
     this.config = { ...config };
     this.build();
     this.update();
@@ -112,16 +112,16 @@ export class FlatwhiteVacuumCard extends HTMLElement {
 
     const map = el('div', 'map');
     const img = el('img');
-    img.alt = 'Cleaning map';
+    img.alt = 'Reinigungskarte';
     img.decoding = 'async';
     this.nodes.map = img;
     this.nodes.mapEmpty = el('div', 'map-empty');
-    this.nodes.mapEmpty.append(icon('mdi:map-outline'), el('span', '', 'Map not available yet'));
+    this.nodes.mapEmpty.append(icon('mdi:map-outline'), el('span', '', 'Noch keine Karte da'));
     this.nodes.progress = el('div', 'progress');
     // Tap targets sit over the map, one per room, positioned from the integration's calibration.
     this.nodes.rooms = el('div', 'pins');
     this.nodes.rooms.setAttribute('role', 'group');
-    this.nodes.rooms.setAttribute('aria-label', 'Rooms to clean');
+    this.nodes.rooms.setAttribute('aria-label', 'Räume zum Putzen');
     map.append(img, this.nodes.rooms, this.nodes.mapEmpty, this.nodes.progress);
     this.nodes.mapBox = map;
     img.addEventListener('load', () => this.layoutMap());
@@ -131,14 +131,14 @@ export class FlatwhiteVacuumCard extends HTMLElement {
 
     const roomsHead = el('div', 'rooms-head');
     this.nodes.roomsHint = el('span', 'hint');
-    this.nodes.clear = el('button', 'clear', 'Klar');
+    this.nodes.clear = el('button', 'clear', 'Abwählen');
     (this.nodes.clear as HTMLButtonElement).type = 'button';
     this.nodes.clear.addEventListener('click', () => { this.selected.clear(); this.update(); });
     roomsHead.append(this.nodes.roomsHint, this.nodes.clear);
 
     const modes = el('div', 'modes');
     modes.setAttribute('role', 'radiogroup');
-    modes.setAttribute('aria-label', 'Cleaning mode');
+    modes.setAttribute('aria-label', 'Reinigungsmodus');
     for (const m of MODES) {
       const b = el('button', 'mode');
       b.type = 'button';
@@ -172,7 +172,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.nodes.primary.addEventListener('click', () => void this.primary());
     this.nodes.dock = el('button', 'secondary');
     (this.nodes.dock as HTMLButtonElement).type = 'button';
-    this.nodes.dock.append(icon('mdi:home-import-outline'), el('span', '', 'Dock'));
+    this.nodes.dock.append(icon('mdi:home-import-outline'), el('span', '', 'Zur Station'));
     this.nodes.dock.addEventListener('click', () => void this.call('vacuum', 'return_to_base', { entity_id: this.config.entity }));
     actions.append(this.nodes.primary, this.nodes.dock);
 
@@ -194,7 +194,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       await this.data.callService(domain, service, data);
       if (domain === 'dreame_vacuum') this.selected.clear();
     } catch (err) {
-      const message = `The vacuum didn't respond: ${(err as Error)?.message || 'nochmal versuchen'}`;
+      const message = `Der Saugroboter hat nicht reagiert: ${(err as Error)?.message || 'bitte nochmal versuchen'}`;
       this.setError(message);
       emitError(this, message);
     } finally {
@@ -244,7 +244,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     this.calib = calibration(cam?.attributes.calibration_points);
     const names = new Map(rooms.map((r) => [r.id, r]));
     this.mapRooms = raw ? Object.values(raw).filter((r) => Number.isFinite(r.x)).map((r) => ({
-      id: r.room_id, name: names.get(r.room_id)?.name ?? r.name ?? `Room ${r.room_id}`, icon: names.get(r.room_id)?.icon ?? r.icon ?? 'mdi:floor-plan',
+      id: r.room_id, name: names.get(r.room_id)?.name ?? r.name ?? `Raum ${r.room_id}`, icon: names.get(r.room_id)?.icon ?? r.icon ?? 'mdi:floor-plan',
       x: r.x, y: r.y, x0: Math.min(r.x0, r.x1), x1: Math.max(r.x0, r.x1), y0: Math.min(r.y0, r.y1), y1: Math.max(r.y0, r.y1),
     })) : [];
   }
@@ -318,7 +318,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       pin.classList.toggle('selected', on);
       pin.classList.toggle('here', !!current && current === room.name);
       pin.setAttribute('aria-pressed', String(on));
-      pin.setAttribute('aria-label', `${room.name}${on ? ', selected' : ''}`);
+      pin.setAttribute('aria-label', `${room.name}${on ? ', ausgewählt' : ''}`);
       pin.disabled = locked;
     }
     this.nodes.card.classList.toggle('locked', locked);
@@ -359,7 +359,7 @@ export class FlatwhiteVacuumCard extends HTMLElement {
     const rooms = parseRooms(vac?.attributes.rooms);
     this.renderRooms(rooms, current, running || this.busy);
     const picked = rooms.filter((r) => this.selected.has(r.id)).map((r) => r.name);
-    setText(n.roomsHint, picked.length ? picked.join(', ') : this.mapRooms.length ? 'Tap rooms on the map to clean just those' : '');
+    setText(n.roomsHint, picked.length ? picked.join(', ') : this.mapRooms.length ? 'Räume auf der Karte antippen, um nur diese zu putzen' : '');
     n.clear.hidden = !picked.length;
 
     const mode = this.e('select', 'cleaning_mode')?.state ?? '';
@@ -386,14 +386,14 @@ export class FlatwhiteVacuumCard extends HTMLElement {
       if (bars.childElementCount !== opts.length) bars.replaceChildren(...opts.map(() => el('i')));
       [...bars.children].forEach((bar, k) => bar.classList.toggle('on', k <= i));
       const next = opts.length ? opts[(i + 1) % opts.length] : '';
-      b.setAttribute('aria-label', `${st.label}: ${value}. Change to ${st.names[next] ?? next.replace(/_/g, ' ')}`);
+      b.setAttribute('aria-label', `${st.label}: ${value}. Wechseln zu ${st.names[next] ?? next.replace(/_/g, ' ')}`);
       b.disabled = this.busy || !connected(this.data) || ent?.state === 'unavailable';
     }
     n.settings.hidden = [...this.settingButtons.values()].every((b) => b.hidden);
 
     const primary = n.primary as HTMLButtonElement;
-    const label = state === 'cleaning' ? 'Pause' : paused ? 'Resume' : this.selected.size
-      ? `Clean ${this.selected.size} room${this.selected.size > 1 ? 's' : ''}` : 'Clean all';
+    const label = state === 'cleaning' ? 'Pause' : paused ? 'Weiter' : this.selected.size
+      ? `${this.selected.size} ${this.selected.size > 1 ? 'Räume' : 'Raum'} putzen` : 'Alles putzen';
     const glyph = state === 'cleaning' ? 'mdi:pause' : 'mdi:play';
     setChildren(primary, `${glyph} ${label}`, () => [icon(glyph), el('span', '', label)]);
     primary.disabled = this.busy || !connected(this.data) || state === 'unavailable' || state === 'returning';

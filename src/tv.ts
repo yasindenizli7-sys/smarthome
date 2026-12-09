@@ -184,7 +184,7 @@ export class FlatwhiteTvCard extends HTMLElement {
     try {
       await this.data.callService('media_player', service, { entity_id: this.config.entity, ...extra });
     } catch (err) {
-      const message = `The TV didn't respond: ${(err as Error)?.message || 'nochmal versuchen'}`;
+      const message = `Der Fernseher hat nicht reagiert: ${(err as Error)?.message || 'bitte nochmal versuchen'}`;
       this.setError(message);
       emitError(this, message);
     } finally {

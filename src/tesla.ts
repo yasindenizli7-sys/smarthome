@@ -103,7 +103,8 @@ const STALE_DATA_MS = 60 * 60 * 1000;
 function staleData(hass: Hass, config?: TeslaConfig) { return (carDataAge(hass, config) ?? 0) >= STALE_DATA_MS; }
 function ageText(age: number) {
   const hours = Math.floor(age / STALE_DATA_MS);
-  return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+  const days = Math.floor(hours / 24);
+  return hours < 24 ? `vor ${hours} Std.` : `vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
 }
 /** What the overview needs: whether the car is charging and its battery level. */
 export function carGlance(hass: Hass, config?: TeslaConfig) {
@@ -139,7 +140,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: TeslaConfig) {
-    if (!hasCar(config)) throw new Error('Set the Tesla entity prefix, e.g. my_model_3 (or the car\'s entities).');
+    if (!hasCar(config)) throw new Error('Bitte das Präfix der Tesla-Entitäten angeben, z. B. my_model_3 (oder die Entitäten des Autos).');
     this.config = { ...config };
     const fleet = !!config.vehicles?.length && config.vehicles.length > 1;
     if (!fleet && this.fleet) { this.root.replaceChildren();this.fleet=undefined;this.vehicleCards.clear();this.vehicleTabs.clear();this.nodes={};this.actionButtons={}; }
@@ -172,7 +173,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
       this.root.replaceChildren(); this.nodes = {}; this.actionButtons = {};
       const style = el('style'); style.textContent = css;
       this.fleet = el('div', 'fleet');
-      const tabs = el('div', 'car-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Cars');
+      const tabs = el('div', 'car-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Autos');
       const panels = el('div', 'car-panels'); this.fleet.append(tabs, panels); this.root.append(style, this.fleet);
       let start: { x:number; y:number } | undefined;
       // Swipe only the photo/stats area; never turn a control gesture into a car change.
@@ -198,7 +199,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
       child.setConfig({...v,vehicles:undefined,chargerContext:this.config.chargerContext});if(this.data)child.hass=this.data;
       if(child.getAttribute('appearance')!==(this.getAttribute('appearance')||'light'))child.setAttribute('appearance',this.getAttribute('appearance')||'light');
       if(!tab){tab=el('button','car-tab');tab.type='button';tab.setAttribute('role','tab');tab.id=`car-tab-${child.id}`;tab.addEventListener('click',()=>this.selectVehicle(key));tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const all=[...this.vehicleCards.keys()];const next=e.key==='Home'?all[0]:e.key==='End'?all.at(-1)!:all[(all.indexOf(key)+(e.key==='ArrowRight'?1:-1)+all.length)%all.length];this.selectVehicle(next);this.vehicleTabs.get(next)?.focus({preventScroll:true});});this.vehicleTabs.set(key,tab);tabs.append(tab);}
-      setText(tab,v.name||v.prefix||`Car ${i+1}`);tab.title=tab.textContent||'';tab.setAttribute('aria-controls',child.id);child.setAttribute('aria-labelledby',tab.id);
+      setText(tab,v.name||v.prefix||`Auto ${i+1}`);tab.title=tab.textContent||'';tab.setAttribute('aria-controls',child.id);child.setAttribute('aria-labelledby',tab.id);
     });
     if(this.requestedVehicle!==requested||!keys.has(this.selectedVehicle))this.selectedVehicle=keys.has(requested)?requested:[...keys][0]||'';
     this.requestedVehicle=requested;this.showVehicle();
@@ -323,7 +324,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
     this.nodes.cabin = el('span', 'fact');
     this.nodes.outside = el('span', 'fact');
     facts.append(this.nodes.cabin, this.nodes.outside);
-    readout.append(el('span', 'r-label', 'Range'), this.nodes.range, this.nodes.charge, this.nodes.wallbox, facts);
+    readout.append(el('span', 'r-label', 'Reichweite'), this.nodes.range, this.nodes.charge, this.nodes.wallbox, facts);
     battery.append(gauge, readout);
 
     const actions = el('div', 'actions');
@@ -351,12 +352,12 @@ export class FlatwhiteTeslaCard extends HTMLElement {
       const limitOn = this.e('limit_on')?.state === 'on';
       const list: (Action & { needs: CarKey })[] = [
         {
-          id: 'lock', needs: locked ? 'unlock_btn' : 'lock_btn', label: !known(doors) ? 'Lock' : locked ? 'Locked' : 'Unlocked',
+          id: 'lock', needs: locked ? 'unlock_btn' : 'lock_btn', label: !known(doors) ? 'Schloss' : locked ? 'Verriegelt' : 'Entriegelt',
           glyph: !known(doors) ? 'mdi:lock-question' : locked ? 'mdi:lock' : 'mdi:lock-open-variant', active: locked,
-          run: press(locked ? 'unlock_btn' : 'lock_btn'), confirm: locked ? 'Tap again to unlock' : undefined, watch: this.eid('doors'),
+          run: press(locked ? 'unlock_btn' : 'lock_btn'), confirm: locked ? 'Nochmal tippen: entriegeln' : undefined, watch: this.eid('doors'),
         },
-        { id: 'climate', needs: precond ? 'precond_stop' : 'precond_start', label: precond ? 'Climate on' : 'Heizung', glyph: 'mdi:fan', active: precond, run: press(precond ? 'precond_stop' : 'precond_start'), watch: this.eid('precond') },
-        { id: 'charge', needs: charging ? 'charge_stop' : 'charge_start', label: charging ? 'Lädt' : 'Charge', glyph: 'mdi:ev-station', active: charging, run: press(charging ? 'charge_stop' : 'charge_start'), confirm: charging ? 'Tap again to stop charging' : undefined, watch: this.eid('charging') },
+        { id: 'climate', needs: precond ? 'precond_stop' : 'precond_start', label: precond ? 'Klima an' : 'Klima', glyph: 'mdi:fan', active: precond, run: press(precond ? 'precond_stop' : 'precond_start'), watch: this.eid('precond') },
+        { id: 'charge', needs: charging ? 'charge_stop' : 'charge_start', label: charging ? 'Lädt' : 'Laden', glyph: 'mdi:ev-station', active: charging, run: press(charging ? 'charge_stop' : 'charge_start'), confirm: charging ? 'Nochmal tippen: Laden beenden' : undefined, watch: this.eid('charging') },
         { id: 'limit', needs: limitOn ? 'limit_off_btn' : 'limit_on_btn', label: `Limit ${STELLANTIS_LIMIT}%`, glyph: 'mdi:battery-charging-80', active: limitOn, run: press(limitOn ? 'limit_off_btn' : 'limit_on_btn'), watch: this.eid('limit_on') },
       ];
       return list.filter((a) => this.ids[a.needs]);
@@ -371,29 +372,29 @@ export class FlatwhiteTeslaCard extends HTMLElement {
     return [
       {
         // Toggles name their state; the tap does the opposite.
-        id: 'lock', label: !lockKnown ? 'Lock' : locked ? 'Locked' : 'Unlocked', glyph: !lockKnown ? 'mdi:lock-question' : locked ? 'mdi:lock' : 'mdi:lock-open-variant', active: locked,
-        run: svc('lock', locked ? 'unlock' : 'lock', this.eid('lock')), confirm: locked ? 'Tap again to unlock' : undefined,
+        id: 'lock', label: !lockKnown ? 'Schloss' : locked ? 'Verriegelt' : 'Entriegelt', glyph: !lockKnown ? 'mdi:lock-question' : locked ? 'mdi:lock' : 'mdi:lock-open-variant', active: locked,
+        run: svc('lock', locked ? 'unlock' : 'lock', this.eid('lock')), confirm: locked ? 'Nochmal tippen: entriegeln' : undefined,
       },
       {
-        id: 'climate', label: climateOn ? 'Climate on' : 'Heizung', glyph: 'mdi:fan', active: climateOn,
+        id: 'climate', label: climateOn ? 'Klima an' : 'Klima', glyph: 'mdi:fan', active: climateOn,
         run: svc('climate', climateOn ? 'turn_off' : 'turn_on', this.eid('climate')),
       },
       {
-        id: 'sentry', label: 'Sentry', glyph: 'mdi:shield-car', active: sentry,
+        id: 'sentry', label: 'Wächter', glyph: 'mdi:shield-car', active: sentry,
         run: svc('switch', sentry ? 'turn_off' : 'turn_on', this.eid('sentry')),
       },
       {
-        id: 'port', label: portOpen ? 'Port open' : 'Charge port', glyph: 'mdi:ev-plug-type2', active: portOpen,
+        id: 'port', label: portOpen ? 'Klappe offen' : 'Ladeklappe', glyph: 'mdi:ev-plug-type2', active: portOpen,
         run: svc('cover', portOpen ? 'close_cover' : 'open_cover', this.eid('port')),
       },
       {
         id: 'frunk', label: 'Frunk', glyph: 'mdi:car-select',
-        run: svc('cover', 'open_cover', this.eid('frunk')), confirm: 'Tap again to open the frunk',
+        run: svc('cover', 'open_cover', this.eid('frunk')), confirm: 'Nochmal tippen: Frunk öffnen',
       },
       // While the car sleeps, the last slot wakes it (so the card can refresh); awake, it flashes the lights.
       this.data?.states[this.eid('status')]?.state === 'on'
-        ? { id: 'utility', label: 'Flash', glyph: 'mdi:car-light-high', run: press('flash') }
-        : { id: 'utility', label: 'Wake', glyph: 'mdi:power-sleep', run: press('wake') },
+        ? { id: 'utility', label: 'Lichthupe', glyph: 'mdi:car-light-high', run: press('flash') }
+        : { id: 'utility', label: 'Aufwecken', glyph: 'mdi:power-sleep', run: press('wake') },
     ];
   }
 
@@ -420,13 +421,13 @@ export class FlatwhiteTeslaCard extends HTMLElement {
           id: action.id, entity, state: watched,
           timer: setTimeout(() => {
             this.pending = undefined;
-            this.setError(`No answer from the car yet. ${action.label} may still go through.`);
+            this.setError(`Noch keine Antwort vom Auto. „${action.label}“ kommt vielleicht noch an.`);
             this.update();
           }, PENDING_MS),
         };
       }
     } catch (err) {
-      const message = `${action.label} didn't go through: ${(err as Error)?.message || 'the car may be asleep'}`;
+      const message = `„${action.label}“ hat nicht geklappt: ${(err as Error)?.message || 'das Auto schläft vielleicht'}`;
       this.setError(message);
       emitError(this, message);
     } finally {
@@ -466,9 +467,9 @@ export class FlatwhiteTeslaCard extends HTMLElement {
       b.classList.toggle('armed', armed);
       b.querySelector('ha-icon')?.setAttribute('icon', action.glyph);
       const sending = this.pending?.id === action.id;
-      const text = sending ? 'Sending…' : armed && action.confirm ? 'Confirm' : action.label;
+      const text = sending ? 'Sende…' : armed && action.confirm ? 'Bestätigen' : action.label;
       setText(b.querySelector('.label')!, text);
-      b.setAttribute('aria-label', sending ? `${action.label}: waiting for the car` : armed && action.confirm ? action.confirm : action.label);
+      b.setAttribute('aria-label', sending ? `${action.label}: warte auf das Auto` : armed && action.confirm ? action.confirm : action.label);
       b.setAttribute('aria-pressed', String(!!action.active));
       b.disabled = !connected(this.data) || (!!this.busy && this.busy !== action.id) || (!!this.pending && !sending);
       b.classList.toggle('busy', this.busy === action.id || sending);
@@ -503,19 +504,19 @@ export class FlatwhiteTeslaCard extends HTMLElement {
     setText(n.name, this.config.name || (stellantis ? 'Auto' : 'Tesla'));
     // Asleep cars report "unknown" until they wake: say so rather than guessing.
     const bits = stellantis
-      ? [this.e('moving')?.state === 'on' ? 'Driving' : this.e('engine')?.state === 'on' ? 'Engine on' : known(this.e('moving')?.state) ? 'Parked' : 'Not reporting']
-      : [awake ? 'Awake' : statusState === 'off' || this.staleSince < Infinity ? 'Asleep' : 'Not reporting'];
-    bits.push(!known(lockState) ? 'Lock state unknown' : locked ? 'Locked' : 'Unlocked');
-    if (sentry) bits.push('Sentry on');
+      ? [this.e('moving')?.state === 'on' ? 'Fährt' : this.e('engine')?.state === 'on' ? 'Motor an' : known(this.e('moving')?.state) ? 'Geparkt' : 'Meldet nichts']
+      : [awake ? 'Wach' : statusState === 'off' || this.staleSince < Infinity ? 'Schläft' : 'Meldet nichts'];
+    bits.push(!known(lockState) ? 'Schloss unbekannt' : locked ? 'Verriegelt' : 'Entriegelt');
+    if (sentry) bits.push('Wächter an');
     if (this.staleSince < Infinity) {
       const at = new Date(this.staleSince);
       const sameDay = at.toDateString() === new Date().toDateString();
-      bits.push(`as of ${new Intl.DateTimeFormat(this.data.locale?.language || undefined, sameDay ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(at)}`);
+      bits.push(`Stand ${new Intl.DateTimeFormat(this.data.locale?.language || undefined, sameDay ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(at)}`);
     }
-    if (stale) bits.push(`Last update ${ageText(dataAge!)}`);
+    if (stale) bits.push(`Letztes Update ${ageText(dataAge!)}`);
     setText(n.status, bits.join(' · '));
     n.card.classList.toggle('stale', this.staleSince < Infinity || stale);
-    setText(n.where, where === 'home' ? 'Home' : where === 'not_home' ? 'Away' : where ? where.replace(/_/g, ' ') : '');
+    setText(n.where, where === 'home' ? 'Zuhause' : where === 'not_home' ? 'Unterwegs' : where ? where.replace(/_/g, ' ') : '');
     n.where.hidden = !where || where === 'unknown' || where === 'unavailable';
 
     // Stellantis serves a picture of the actual car on its tracker; Tesla uses the bundled photo.
@@ -542,16 +543,16 @@ export class FlatwhiteTeslaCard extends HTMLElement {
     (n.limit as unknown as SVGElement).style.display = limit === undefined ? 'none' : '';
     if (limit !== undefined) (n.limit as unknown as SVGElement).style.transform = `rotate(${-135 + (Math.max(0, Math.min(100, limit)) / 100) * 270}deg)`;
     n.bar.setAttribute('aria-valuenow', String(Math.round(level ?? 0)));
-    n.bar.setAttribute('aria-valuetext', level !== undefined ? `${Math.round(level)}%${limit !== undefined ? `, limit ${Math.round(limit)}%` : ''}` : 'Unknown');
+    n.bar.setAttribute('aria-valuetext', level !== undefined ? `${Math.round(level)}%${limit !== undefined ? `, Limit ${Math.round(limit)}%` : ''}` : 'Unbekannt');
 
-    setText(n.charge, stale && charge === 'charging' ? 'Last reported charging' : this.chargeLine(charge, limit));
+    setText(n.charge, stale && charge === 'charging' ? 'Zuletzt gemeldet: lädt' : this.chargeLine(charge, limit));
     if(n.wallbox.hidden!==!wallbox)n.wallbox.hidden=!wallbox;
-    setText(n.wallbox,wallbox?`${wallbox.active?'Lädt':'Wallbox'} · ${powerLabel(wallbox.power,this.data.locale?.language)}${wallbox.active?' (wallbox)':''}`:'');
+    setText(n.wallbox,wallbox?`${wallbox.active?'Lädt':'Wallbox'} · ${powerLabel(wallbox.power,this.data.locale?.language)}${wallbox.active?' (Wallbox)':''}`:'');
 
     const cabin = this.num('cabin');
     const outside = this.num('outside');
-    setText(n.cabin, cabin !== undefined ? `Cabin ${Math.round(cabin)}°` : '');
-    setText(n.outside, outside !== undefined ? `Outside ${Math.round(outside)}°` : '');
+    setText(n.cabin, cabin !== undefined ? `Innen ${Math.round(cabin)}°` : '');
+    setText(n.outside, outside !== undefined ? `Außen ${Math.round(outside)}°` : '');
     n.cabin.hidden = cabin === undefined;
     n.outside.hidden = outside === undefined;
 
@@ -559,7 +560,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
   }
 
   private chargeLine(charge: ChargeState, limit?: number) {
-    const limitText = limit !== undefined ? ` · limit ${Math.round(limit)}%` : '';
+    const limitText = limit !== undefined ? ` · Limit ${Math.round(limit)}%` : '';
     if (charge === 'charging') {
       // Tesla reports kW; Stellantis a rate in its own unit (often km/h of range added).
       const rate = this.e('power');
@@ -569,12 +570,12 @@ export class FlatwhiteTeslaCard extends HTMLElement {
       const full = this.e('full')?.state;
       const fullAt = full && !Number.isNaN(Date.parse(full)) ? (Date.parse(full) > Date.now() ? fullTime(new Date(full), lang) : '')
         : full && /^\d{1,2}:\d{2}/.test(full) ? full.slice(0, 5) : '';
-      return ['Lädt', power, fullAt ? `full at ${fullAt}` : ''].filter(Boolean).join(' · ');
+      return ['Lädt', power, fullAt ? `voll um ${fullAt}` : ''].filter(Boolean).join(' · ');
     }
-    if (charge === 'complete') return `Charged${limitText}`;
-    if (charge === 'stopped') return `Plugged in, not charging${limitText}`;
-    if (charge === 'disconnected') return `Not plugged in${limitText}`;
-    return limitText ? `Charge limit ${Math.round(limit!)}%` : '';
+    if (charge === 'complete') return `Geladen${limitText}`;
+    if (charge === 'stopped') return `Eingesteckt, lädt nicht${limitText}`;
+    if (charge === 'disconnected') return `Nicht eingesteckt${limitText}`;
+    return limitText ? `Ladelimit ${Math.round(limit!)}%` : '';
   }
 }
 /** "15:06" today, "Sun 15:06" on another day. */

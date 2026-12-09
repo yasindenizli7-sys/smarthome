@@ -95,7 +95,7 @@ describe('Camera helpers', () => {
     const { hass } = tapoHass({ 'binary_sensor.garden_person_detection': 'on', 'binary_sensor.garden_motion': 'on' });
     expect(cameraEvents(hass, discover(hass).camera)).toBe('Person');
     const motionOnly = tapoHass({ 'binary_sensor.garden_motion': 'on' }).hass;
-    expect(cameraEvents(motionOnly, discover(motionOnly).camera)).toBe('Motion');
+    expect(cameraEvents(motionOnly, discover(motionOnly).camera)).toBe('Bewegung');
     expect(cameraEvents(tapoHass().hass, discover(tapoHass().hass).camera)).toBe('');
   });
 });

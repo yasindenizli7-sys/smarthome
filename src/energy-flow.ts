@@ -100,7 +100,7 @@ export class EnergyFlow {
     const n = this.nodes;
     n.period.hidden = n.totals.hidden = !sources;
     n.retry.hidden = true;
-    if (!sources) { setText(n.note, 'Add sources in Home Assistant’s Energy settings for period totals.'); return; }
+    if (!sources) { setText(n.note, 'Für Summen über den Zeitraum bitte Quellen in den Energie-Einstellungen von Home Assistant anlegen.'); return; }
     const date = new Intl.DateTimeFormat(hass.locale?.language, { day: 'numeric', month: 'short' });
     const first=date.format(this.from),last=date.format(this.to-1);
     setText(n.period, `${first===last?first:`${first} – ${last}`} · Energiesummen`);

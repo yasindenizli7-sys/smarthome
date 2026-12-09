@@ -97,11 +97,11 @@ describe('Car card with a Stellantis car', () => {
     expect(text(root, 'h2')).toBe('e-208');
     expect(text(root, '.level')).toBe('64');
     expect(text(root, '.range')).toBe('212 km');
-    expect(text(root, '.charge')).toBe('Plugged in, not charging · limit 80%');
-    expect(text(root, '.status')).toBe('Parked · Locked');
-    expect(text(root, '.fact:not([hidden])')).toBe('Outside 7°');
+    expect(text(root, '.charge')).toBe('Eingesteckt, lädt nicht · Limit 80%');
+    expect(text(root, '.status')).toBe('Geparkt · Verriegelt');
+    expect(text(root, '.fact:not([hidden])')).toBe('Außen 7°');
     expect(root.querySelector('.car img')?.getAttribute('data-photo')).toBe('/local/stellantis_vehicles/vr3.png');
-    expect(labels(root)).toEqual(['Locked', 'Heizung', 'Charge', 'Limit 80%']);
+    expect(labels(root)).toEqual(['Verriegelt', 'Klima', 'Laden', 'Limit 80%']);
   });
 
   test('unlock asks first, then presses the unlock button', async () => {
@@ -109,7 +109,7 @@ describe('Car card with a Stellantis car', () => {
     const lock = root.querySelector('.action') as HTMLButtonElement;
     lock.click();
     expect(calls.length).toBe(0);
-    expect(labels(root)[0]).toBe('Confirm');
+    expect(labels(root)[0]).toBe('Bestätigen');
     lock.click();
     await Promise.resolve();
     expect(calls[0]).toEqual(['button', 'press', { entity_id: 'button.vr3_entriegeln' }]);
@@ -153,9 +153,9 @@ describe('Car card with a Stellantis car: review fixes', () => {
     const { hass } = stellantisHass({ 'binary_sensor.vr3_turen': 'on' });
     for (const id of ['button.vr3_entriegeln']) { delete hass.states[id]; delete hass.entities[id]; }
     const { card, root } = mountCar(hass);
-    expect(labels(root)[0]).toBe('Unlocked');
+    expect(labels(root)[0]).toBe('Entriegelt');
     card.hass = { ...hass, states: { ...hass.states, 'binary_sensor.vr3_turen': { ...hass.states['binary_sensor.vr3_turen'], state: 'off' } } };
-    expect(labels(root)).toEqual(['Heizung', 'Charge', 'Limit 80%']);
+    expect(labels(root)).toEqual(['Klima', 'Laden', 'Limit 80%']);
   });
 
   test('a sent command says so until the car confirms it', async () => {
@@ -165,10 +165,10 @@ describe('Car card with a Stellantis car: review fixes', () => {
     climate.click();
     await new Promise(r => setTimeout(r, 0));
     expect(calls[0]).toEqual(['button', 'press', { entity_id: 'button.vr3_klima_start' }]);
-    expect(labels(root)[1]).toBe('Sending…');
+    expect(labels(root)[1]).toBe('Sende…');
     expect([...root.querySelectorAll<HTMLButtonElement>('.action')][0].disabled).toBe(true);
     card.hass = { ...hass, states: { ...hass.states, 'binary_sensor.vr3_vorklimatisierung': { ...hass.states['binary_sensor.vr3_vorklimatisierung'], state: 'on' } } };
-    expect(labels(root)[1]).toBe('Climate on');
+    expect(labels(root)[1]).toBe('Klima an');
     expect([...root.querySelectorAll<HTMLButtonElement>('.action')][0].disabled).toBe(false);
   });
 
@@ -193,9 +193,9 @@ describe('Car card with a Tesla (unchanged)', () => {
     document.body.append(card);
     card.hass = { states, connection: { connected: true }, callService: async () => {} };
     const root = card.shadowRoot as ShadowRoot;
-    expect(root.querySelector('.status')?.textContent).toBe('Awake · Locked · Sentry on');
+    expect(root.querySelector('.status')?.textContent).toBe('Wach · Verriegelt · Wächter an');
     expect(root.querySelector('.charge')?.textContent).toBe('Lädt · 11 kW');
-    expect([...root.querySelectorAll('.action .label')].map(n => n.textContent)).toEqual(['Locked', 'Heizung', 'Sentry', 'Charge port', 'Frunk', 'Flash']);
+    expect([...root.querySelectorAll('.action .label')].map(n => n.textContent)).toEqual(['Verriegelt', 'Klima', 'Wächter', 'Ladeklappe', 'Frunk', 'Lichthupe']);
   });
 });
 
@@ -289,15 +289,15 @@ describe('Choosing a car by Home Assistant device', () => {
     (active().querySelectorAll('button.action')[1] as HTMLElement).click();
     await Promise.resolve(); await Promise.resolve();
     expect(calls).toEqual([['button', 'press', { entity_id: 'button.vr4_klima_start' }]]);
-    expect(active().querySelector('.busy')?.textContent).toContain('Sending');
+    expect(active().querySelector('.busy')?.textContent).toContain('Sende');
     choose('e-208');
     expect(active().querySelector('.busy')).toBeNull();
     choose('Family car');
-    expect(active().querySelector('.busy')?.textContent).toContain('Sending');
+    expect(active().querySelector('.busy')?.textContent).toContain('Sende');
     hass.states['binary_sensor.vr4_vorklimatisierung'] = { ...hass.states['binary_sensor.vr4_vorklimatisierung'], state: 'on' };
     card.hass = { ...hass, states: { ...hass.states } };
     expect(active().querySelector('.busy')).toBeNull();
-    expect(active().textContent).toContain('Climate on');
+    expect(active().textContent).toContain('Klima an');
   });
 
   test('unrelated state updates preserve the selected car and every child node', () => {
@@ -369,15 +369,15 @@ describe('Charging data age', () => {
     expect(root.querySelector('.charge')?.textContent).toBe('Lädt · 56 km/h');
     hass.states['sensor.vr3_full'].state = new Date(Date.now() + 3600000).toISOString();
     card.hass = hass;
-    expect(root.querySelector('.charge')?.textContent).toContain('full at ');
+    expect(root.querySelector('.charge')?.textContent).toContain('voll um ');
   });
   test('labels stale charging without advertising it as current activity', () => {
     const { hass, config, card, root } = mount();
     const at = new Date(Date.now() - 15 * 3600000).toISOString();
     for (const e of Object.values(hass.states) as any[]) e.last_updated = at;
     card.hass = hass;
-    expect(root.querySelector('.status')?.textContent).toContain('Last update 15h ago');
-    expect(root.querySelector('.charge')?.textContent).toBe('Last reported charging');
+    expect(root.querySelector('.status')?.textContent).toContain('Letztes Update vor 15 Std.');
+    expect(root.querySelector('.charge')?.textContent).toBe('Zuletzt gemeldet: lädt');
     expect(root.querySelector('.car')?.classList.contains('charging')).toBe(false);
     expect(root.querySelector('.gauge')?.classList.contains('charging')).toBe(false);
     expect(carGlance(hass, config).charging).toBe(false);
@@ -390,13 +390,13 @@ describe('Charging data age', () => {
     for (const e of Object.values(hass.states) as any[]) { e.last_changed = old; e.last_updated = old; }
     hass.states['sensor.vr3_batterie'].last_reported = now;
     card.hass = hass;
-    expect(root.querySelector('.status')?.textContent).not.toContain('Last update');
+    expect(root.querySelector('.status')?.textContent).not.toContain('Letztes Update');
     expect(carGlance(hass, config).charging).toBe(true);
     expect(carDataAge(hass, config)!).toBeLessThan(1000);
     for (const e of Object.values(hass.states) as any[]) { delete e.last_updated; delete e.last_reported; }
     expect(carDataAge(hass, config)).toBeUndefined();
     card.hass = hass;
-    expect(root.querySelector('.status')?.textContent).not.toContain('Last update');
+    expect(root.querySelector('.status')?.textContent).not.toContain('Letztes Update');
   });
   test('another car and unrelated attributes do not refresh this car', () => {
     const { hass, config } = mount();
@@ -452,10 +452,10 @@ describe('Wallbox readings alongside car telemetry', () => {
   test('wallbox activity preserves old car values and age, with stop still targeting the car', async () => {
     const {hass,config,calls}=fleet();const card=document.createElement('flatwhite-tesla-card') as any;
     card.setConfig(config);document.body.append(card);card.hass=hass;const root=card.shadowRoot as ShadowRoot;
-    expect(root.querySelector('.status')?.textContent).toContain('Last update 15h ago');
+    expect(root.querySelector('.status')?.textContent).toContain('Letztes Update vor 15 Std.');
     expect(root.querySelector('.level')?.textContent).toBe('64');expect(root.querySelector('.range')?.textContent).toBe('212 km');
-    expect(root.querySelector('.charge')?.textContent).toBe('Last reported charging');
-    expect(root.querySelector('.wallbox')?.textContent).toBe('Lädt · 10.2 kW (wallbox)');
+    expect(root.querySelector('.charge')?.textContent).toBe('Zuletzt gemeldet: lädt');
+    expect(root.querySelector('.wallbox')?.textContent).toBe('Lädt · 10.2 kW (Wallbox)');
     expect(root.querySelector('.car')?.classList.contains('charging')).toBe(true);expect(carGlance(hass,config).charging).toBe(true);
     const charge=root.querySelectorAll<HTMLButtonElement>('.action')[2];charge.click();charge.click();await Promise.resolve();
     expect(calls).toEqual([['button','press',{entity_id:'button.vr3_laden_stopp'}]]);
@@ -463,14 +463,14 @@ describe('Wallbox readings alongside car telemetry', () => {
     expect(root.querySelector('.wallbox')?.textContent).toBe('Wallbox · 0 W');expect(carGlance(hass,config).charging).toBe(false);
     hass.states['sensor.wallbox'].state='unavailable';card.hass=hass;
     expect((root.querySelector('.wallbox') as HTMLElement).hidden).toBe(true);
-    expect(root.querySelector('.status')?.textContent).toContain('Last update 15h ago');
+    expect(root.querySelector('.status')?.textContent).toContain('Letztes Update vor 15 Std.');
   });
   test('Home supplies shared context to each car without rebuilding on unrelated updates', async () => {
     await import('../src/index');const {hass}=fleet();
     const home=document.createElement('flatwhite-home-card') as any;home.setConfig({energy:{flow:{charger:'sensor.wallbox'}}});document.body.append(home);home.hass=hass;
     const outer=home.shadowRoot.querySelector('flatwhite-tesla-card');const children=[...outer.shadowRoot.querySelectorAll('flatwhite-tesla-card')];
     expect(children[0].shadowRoot.querySelector('.wallbox').textContent).toContain('10.2 kW');expect(children[1].shadowRoot.querySelector('.wallbox').hidden).toBe(true);
-    expect(home.shadowRoot.querySelector('[data-key=tesla]')?.textContent).toContain('10.2 kW (wallbox)');
+    expect(home.shadowRoot.querySelector('[data-key=tesla]')?.textContent).toContain('10.2 kW (Wallbox)');
     expect(home.shadowRoot.querySelector('[data-key=energy-charger]')===null).toBe(true);
     home.hass={...hass,states:{...hass.states}};expect(home.shadowRoot.querySelector('flatwhite-tesla-card')===outer).toBe(true);
     hass.states['binary_sensor.vr3_eingesteckt'].state='off';hass.states['binary_sensor.vr4_eingesteckt'].state='on';home.hass={...hass};

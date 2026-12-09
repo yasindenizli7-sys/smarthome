@@ -57,7 +57,8 @@ function sensitivities(): Record<string, string> {
 function rememberSensitivity(entity: string, option: string) {
   try { localStorage.setItem(SENSITIVITY_KEY, JSON.stringify({ ...sensitivities(), [entity]: option })); } catch { /* private mode: it falls back to normal */ }
 }
-/** Which of the camera's event sensors are on, as a short phrase ("Person", "Motion and pet"). */
+/** Which of the camera's event sensors are on, as a short phrase ("Person", "Person und Tier"). */
+const EVENT_LABELS: Record<string, string> = { person: 'Person', pet: 'Tier', vehicle: 'Fahrzeug', motion: 'Bewegung' };
 export function cameraEvents(hass: Hass, config?: CameraConfig) {
   const on = (config?.events ?? []).filter((id) => hass.states[id]?.state === 'on');
   const kind = (id: string) => {
@@ -70,8 +71,8 @@ export function cameraEvents(hass: Hass, config?: CameraConfig) {
   // A person or pet is also motion: name the more specific thing only.
   if (words.length > 1) words = words.filter((w) => w !== 'motion');
   if (!words.length) return '';
-  const phrase = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
-  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+  const names = words.map((w) => EVENT_LABELS[w] ?? w);
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
 }
 
 export class FlatwhiteCameraCard extends HTMLElement {
@@ -327,7 +328,7 @@ export class FlatwhiteCameraCard extends HTMLElement {
     try {
       await (run ? run() : this.data.callService(domain, service, data));
     } catch (err) {
-      const message = `The camera didn't respond: ${(err as Error)?.message || 'nochmal versuchen'}`;
+      const message = `Die Kamera hat nicht reagiert: ${(err as Error)?.message || 'bitte nochmal versuchen'}`;
       this.setError(message);
       emitError(this, message);
     } finally {

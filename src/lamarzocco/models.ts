@@ -3,9 +3,9 @@ export const MODEL_LABELS = { micra: "Linea Micra", mini: "Linea Mini", "mini-r"
 export const COLOURS = ["cream", "black", "white", "red", "blue", "satin", "grey", "brushed", "stainless", "light-blue", "yellow"] as const;
 export type MachineColour = typeof COLOURS[number];
 export const COLOUR_LABELS = {
-  cream: "Cream", black: "Black", white: "White", red: "Red", blue: "Blue (2026)",
-  satin: "Satin metal (Micra)", grey: "Grey (Mini)", brushed: "Brushed stainless",
-  stainless: "Stainless steel", "light-blue": "Light blue", yellow: "Yellow",
+  cream: "Creme", black: "Schwarz", white: "Weiß", red: "Rot", blue: "Blau (2026)",
+  satin: "Satin-Metall (Micra)", grey: "Grau (Mini)", brushed: "Edelstahl gebürstet",
+  stainless: "Edelstahl", "light-blue": "Hellblau", yellow: "Gelb",
 } as const;
 export const MODEL_COLOURS = {
   micra: ["cream", "black", "white", "red", "blue", "satin", "brushed"],

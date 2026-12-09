@@ -9,13 +9,13 @@ export function validState(state: string | undefined) {
 }
 export function countdown(at: number, now: number) {
   const seconds = Math.max(0, Math.ceil((at - now) / 1000));
-  return seconds >= 60 ? `${Math.ceil(seconds / 60)} min` : `${seconds} s`;
+  return seconds >= 60 ? `${Math.ceil(seconds / 60)} Min.` : `${seconds} Sek.`;
 }
 export function boilerState(power: string | undefined, at: number | undefined, now: number) {
-  if (power === "off") return "Off";
-  if (power !== "on") return "Unavailable";
-  if (at === undefined) return "On";
-  return at > now ? `Ready in ${countdown(at, now)}` : "Ready";
+  if (power === "off") return "Aus";
+  if (power !== "on") return "Nicht verfügbar";
+  if (at === undefined) return "An";
+  return at > now ? `Bereit in ${countdown(at, now)}` : "Bereit";
 }
 export function shotTime(start: number | undefined, now: number) {
   if (start === undefined || start > now) return undefined;
@@ -25,10 +25,10 @@ export function shotTime(start: number | undefined, now: number) {
 
 export function boilerIndicator(status: string) {
   // Green reports an enabled boiler; detailed readiness stays in the text.
-  return status === "Ready" || status === "On" || status.startsWith("Ready in") ? "ready" : "inactive";
+  return status === "Bereit" || status === "An" || status.startsWith("Bereit in") ? "ready" : "inactive";
 }
 
 /** The device reports empty/not-empty, never a measured tank level. */
 export function waterTankStatus(state: string | undefined) {
-  return state === "off" ? "OK" : state === "on" ? "Refill needed" : "Unavailable";
+  return state === "off" ? "OK" : state === "on" ? "Nachfüllen" : "Nicht verfügbar";
 }

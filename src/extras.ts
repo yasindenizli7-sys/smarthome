@@ -940,7 +940,11 @@ export interface BalanceRoom {
 }
 /** Heizkurve der Therme als Notiz (input_number / input_datetime): Home Assistant steuert die Therme nicht, rechnet aber den Vorlauf mit. */
 export interface BalanceCurve { slope?: string; level?: string; room?: string; changed?: string; }
-export interface BalanceConfig { title?: string; icon?: string; outside?: string; rooms: BalanceRoom[]; curve?: BalanceCurve; }
+export interface BalanceConfig {
+  title?: string; icon?: string; outside?: string; rooms: BalanceRoom[]; curve?: BalanceCurve;
+  /** Entität für die Heizzeit der Therme (z. B. binary_sensor): bei „off“ hat sie Heizpause, dann wird nicht bewertet. */
+  schedule?: string;
+}
 
 /** Vorlauf-Sollwert der Viessmann-Heizkennlinie (Formel aus der Vitotronic-Doku; trifft die Werte im Display). */
 export function flowTemp(outside: number, room: number, slope: number, level: number) {
@@ -948,14 +952,14 @@ export function flowTemp(outside: number, room: number, slope: number, level: nu
   return room + level - slope * d * (1.4347 + 0.021 * d + 247.9e-6 * d * d);
 }
 
-type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'none';
+type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'pause' | 'none';
 /** Nächste / vorige Voreinstellungsstufe (RA-N: 1–7, dann N = ganz offen). */
 export function presetStep(cur: string | undefined, dir: 1 | -1) {
   const steps = ['1', '2', '3', '4', '5', '6', '7', 'N'];
   const i = cur === undefined ? -1 : steps.indexOf(cur.toUpperCase());
   return i < 0 ? undefined : steps[i + dir];
 }
-const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', none: '—' };
+const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', pause: 'Heizpause', none: '—' };
 type BalanceRow = { room: BalanceRoom; row: HTMLElement; dot: HTMLElement; verdict: HTMLElement; now: HTMLElement; goal: HTMLElement; fill?: HTMLElement; valve?: HTMLElement };
 
 export function judge(cur?: number, goal?: number, valve?: number): Verdict {
@@ -1062,14 +1066,16 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     const out = outside ? num(outside.entity_id.startsWith('weather.') ? outside.attributes.temperature : outside.state) : undefined;
     if (this.chip) setText(this.chip, out === undefined ? 'draußen —' : `draußen ${deg(out)}`);
     const verdicts: { name: string; v: Verdict; valve?: number }[] = [];
+    /* Therme im Zeitprogramm aus: Räume kühlen ab, „zu warm“ oder „zu kalt“ sagt dann nichts über den Abgleich */
+    const paused = !!this.config.schedule && this.e(this.config.schedule)?.state === 'off';
     for (const r of this.rows) {
       const c = this.e(r.room.climate);
       const cur = r.room.temperature ? this.n(r.room.temperature) : num(c?.attributes.current_temperature);
       const goal = r.room.target ?? num(c?.attributes.temperature);
       const valve = r.room.valve ? this.n(r.room.valve) : undefined;
       const heaterOn = !!c && valid(c.state) && c.state !== 'off';
-      const v = r.room.heater ? (cur === undefined ? 'none' : judge(cur, goal)) : judge(cur, goal, valve);
-      if (!r.room.heater) verdicts.push({ name: r.room.name, v, valve });
+      const v: Verdict = r.room.heater ? (cur === undefined ? 'none' : judge(cur, goal)) : paused ? 'pause' : judge(cur, goal, valve);
+      if (!r.room.heater && !paused) verdicts.push({ name: r.room.name, v, valve });
       r.row.dataset.v = v;
       setText(r.now, deg(cur));
       setText(r.goal, goal === undefined ? '' : `Ziel ${deg(goal)}`);
@@ -1088,20 +1094,22 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     const limit = verdicts.filter(x => x.v === 'limit');
     const names = (l: { name: string }[]) => l.map(x => x.name).join(', ');
     const problems = cold.length + warm.length;
-    setText(this.statusNode!, problems === 0 ? (limit.length ? `Alles warm · ${names(limit)} am Limit` : 'Alle Räume warm genug') : `${problems} ${problems === 1 ? 'Raum braucht' : 'Räume brauchen'} Aufmerksamkeit`);
-    this.card.dataset.state = cold.length ? 'cold' : warm.length ? 'warm' : 'ok';
+    if (paused) setText(this.statusNode!, 'Heizpause der Therme · keine Bewertung');
+    else setText(this.statusNode!, problems === 0 ? (limit.length ? `Alles warm · ${names(limit)} am Limit` : 'Alle Räume warm genug') : `${problems} ${problems === 1 ? 'Raum braucht' : 'Räume brauchen'} Aufmerksamkeit`);
+    this.card.dataset.state = paused ? 'pause' : cold.length ? 'cold' : warm.length ? 'warm' : 'ok';
     let tip: string;
     const preset = (name: string) => { const r = this.config.rooms.find(x => x.name === name); const p = r?.preset ? this.e(r.preset)?.state : undefined; return valid(p) ? p : undefined; };
     const step = (l: { name: string }[], dir: 1 | -1) => l.map(x => { const p = preset(x.name), n = presetStep(p, dir); return p && n ? (l.length === 1 ? `${p} → ${n}` : `${x.name} ${p} → ${n}`) : x.name; }).join(', ');
     const atMax = cold.filter(x => preset(x.name)?.toUpperCase() === 'N');
-    if (cold.length && atMax.length === cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'steht' : 'stehen'} schon auf N und ${cold.length === 1 ? 'bleibt' : 'bleiben'} zu kalt: ${this.config.curve?.level ? 'Niveau an der Therme +1' : 'Heizkurve an der Therme etwas anheben'}.`;
+    if (paused) tip = 'Die Therme hat gerade Heizpause, die Räume kühlen langsam ab. Bewertet wird wieder, sobald sie heizt.';
+    else if (cold.length && atMax.length === cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'steht' : 'stehen'} schon auf N und ${cold.length === 1 ? 'bleibt' : 'bleiben'} zu kalt: ${this.config.curve?.level ? 'Niveau an der Therme +1' : 'Heizkurve an der Therme etwas anheben'}.`;
     else if (cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'bekommt' : 'bekommen'} zu wenig Wasser: Voreinstellung ${step(cold.filter(x => !atMax.includes(x)), 1)}${cold.some(x => preset(x.name)) ? '' : ' +1'} – oder die warmen Räume drosseln.`;
     else if (warm.length) tip = `${names(warm)} ${warm.length === 1 ? 'schießt' : 'schießen'} übers Ziel: Voreinstellung ${warm.some(x => preset(x.name)) ? step(warm, -1) : '−1'}, dann bleibt mehr für die anderen.`;
     else if (limit.length) tip = `${names(limit)} schafft das Ziel nur mit fast offenem Ventil – an kalten Tagen genau beobachten.`;
     else if (verdicts.length && verdicts.every(x => x.valve !== undefined && x.valve < 5)) tip = 'Gerade kein Heizbedarf – alle Ventile zu. Bewerten, wenn morgens alle Räume gleichzeitig heizen.';
     else tip = 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.';
     if (cold.length && atMax.length < cold.length && this.config.curve?.level && !cold.some(x => preset(x.name))) tip += ' Steht sie schon auf N: Niveau an der Therme +1.';
-    if (out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
+    if (!paused && out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
     setText(this.hint!, tip);
     if (this.curve) {
       const cv = this.config.curve!;

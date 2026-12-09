@@ -29,3 +29,27 @@ test('Voreinstellung: eine Stufe auf oder ab, N ist das Ende', async () => {
   expect(presetStep('1', -1)).toBeUndefined();
   expect(presetStep('6', -1)).toBe('5');
 });
+
+test('Heizpause der Therme: nachts kein „Zu warm“, keine Aufmerksamkeit', async () => {
+  const { FlatwhiteBalanceCard } = await import('../src/extras');
+  if (!customElements.get('flatwhite-balance-card')) customElements.define('flatwhite-balance-card', FlatwhiteBalanceCard);
+  const card = document.createElement('flatwhite-balance-card') as InstanceType<typeof FlatwhiteBalanceCard>;
+  document.body.append(card);
+  card.setConfig({ schedule: 'binary_sensor.heizzeit', rooms: [{ name: 'Küche', climate: 'climate.kuche', valve: 'sensor.ventil' }] });
+  const hass = (heizzeit: string) => ({
+    states: {
+      'binary_sensor.heizzeit': { entity_id: 'binary_sensor.heizzeit', state: heizzeit, attributes: {} },
+      'climate.kuche': { entity_id: 'climate.kuche', state: 'auto', attributes: { current_temperature: 22.4, temperature: 19 } },
+      'sensor.ventil': { entity_id: 'sensor.ventil', state: '30', attributes: {} },
+    },
+    callService: () => undefined,
+  }) as any;
+  const root = card.shadowRoot ?? card;
+  card.hass = hass('on');
+  expect(root.querySelector('.bal-verdict')?.textContent).toBe('Zu warm');
+  expect(root.querySelector('.status')?.textContent).toContain('Aufmerksamkeit');
+  card.hass = hass('off');
+  expect(root.querySelector('.bal-verdict')?.textContent).toBe('Heizpause');
+  expect(root.querySelector('.status')?.textContent).toBe('Heizpause der Therme · keine Bewertung');
+  expect(root.querySelector('.bal-hint')?.textContent).toContain('Heizpause');
+});

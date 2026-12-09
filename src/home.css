@@ -126,7 +126,7 @@ flatwhite-coffee-card, .media-card { min-height: 380px; }
 .bento > flatwhite-dishwasher-card { order: 7; } .bento > flatwhite-tesla-card { order: 8; } .bento > flatwhite-vacuum-card { order: 9; }
 .bento > flatwhite-camera-card { order: 10; grid-column: 1 / -1; }
 .bento > flatwhite-energy-card { order: 10; grid-column: 1 / -1; }
-.bento > flatwhite-door-card { order: 3; } .bento > flatwhite-boiler-card { order: 7; } .bento > flatwhite-appliances-card { order: 8; } .bento > flatwhite-controls-card { order: 9; } .bento > flatwhite-embed-card { order: 6; }
+.bento > flatwhite-door-card { order: 3; } .bento > flatwhite-boiler-card { order: 7; } .bento > flatwhite-appliances-card { order: 8; } .bento > flatwhite-controls-card { order: 9; } .bento > flatwhite-balance-card { order: 7; } .bento > flatwhite-embed-card { order: 6; }
 .bento > .glances { order: 11; }
 /* The printer is a fourth appliance. With four, the appliance row is four across on a wide screen and
  * two-by-two otherwise (dishwasher + car, vacuum + printer), so no card is ever left alone on a row. */
@@ -146,6 +146,8 @@ flatwhite-coffee-card, .media-card { min-height: 380px; }
 .bento.room-page > * { grid-column: span 6; }
 .bento.room-page > .lights-section, .bento.room-page > .glances, .bento.room-page > .empty-room, .bento.room-page > :only-child { grid-column: 1 / -1; }
 .bento.room-page > .lights-section { order: 9; }
+/* Auf Raumseiten nimmt eine breite Zusatzkarte die ganze Zeile. */
+.bento.room-page > .wide { grid-column: 1 / -1; }
 
 /* ---------- Listening ---------- */
 .media-card { border-radius: 34px; padding: 24px; display: flex; flex-direction: column; min-width: 0; }
@@ -221,7 +223,12 @@ h2 { font-size: 20px; letter-spacing: -.022em; font-weight: 650; margin: 0; }
 /* ---------- Climate: the light tile, with modes and a target ---------- */
 .bento > .climate-section { order: 7; grid-column: 1 / -1; }
 .bento.room-page > .climate-section { order: 9; grid-column: 1 / -1; }
-.climate-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+/* Nur ein Thermostat im Raum: die Kachel teilt sich die Zeile mit einer anderen Karte statt allein quer zu liegen. */
+@container (min-width: 681px) {
+  .bento.room-page > .climate-section:not(:only-child):has(.climate-grid > .climate-tile:only-child),
+  .bento.room-page > .lights-section:not(:only-child):has(.lights-grid > .light-tile:only-child) { grid-column: span 6; }
+}
+.climate-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .climate-tile { gap: 0; }
 .climate-room, .climate-now { font-size: 12px; font-weight: 600; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
 .climate-modes { display: flex; gap: 4px; padding: 4px; margin-top: 14px; border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
@@ -386,8 +393,11 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 .entity-eye.left-out { color: var(--muted); }
 
 /* ---------- Responsive (by available width, not device) ---------- */
+/* Zusatzkarten mit wide: true (z. B. ein Verlauf) bekommen zwei Drittel der Breite. */
+.bento > .wide { grid-column: span 8; }
 @container (max-width: 1060px) {
   .bento > * { grid-column: span 6; }
+  .bento > .wide { grid-column: 1 / -1; }
   .bento > flatwhite-weather-card { grid-column: 1 / -1; }
   .clock { font-size: 52px; }
 }
@@ -519,6 +529,8 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 /* ---------- Polish pass ---------- */
 /* Lights fill whole rows (8 lights → 4 + 4, never 6 + an orphan 2). Narrow screens keep their own columns. */
 @container (min-width: 900px) { .lights-grid { grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); } }
+/* Heizungs-Kacheln füllen die Zeile, statt in einem 6er-Raster links zu kleben. */
+@container (min-width: 900px) { .climate-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); } }
 /* An off light's empty track reads as a disabled bar; keep it, but quieter. */
 .light-tile:not(.on) .brightness { opacity: .5; }
 /* Every card title the same size as the appliance cards. */

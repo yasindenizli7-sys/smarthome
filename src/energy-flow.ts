@@ -103,7 +103,7 @@ export class EnergyFlow {
     if (!sources) { setText(n.note, 'Add sources in Home Assistant’s Energy settings for period totals.'); return; }
     const date = new Intl.DateTimeFormat(hass.locale?.language, { day: 'numeric', month: 'short' });
     const first=date.format(this.from),last=date.format(this.to-1);
-    setText(n.period, `${first===last?first:`${first} – ${last}`} · energy totals`);
+    setText(n.period, `${first===last?first:`${first} – ${last}`} · Energiesummen`);
     const key = `${this.from}-${this.to}`;
     let entry = this.cache.get(key);
     if (!entry || !entry.pending && Date.now() - entry.at > 30 * 60000) {
@@ -131,7 +131,7 @@ export class EnergyFlow {
     const names = rows.map(r => r[0]).join('\u0000');
     if (n.totals.dataset.rows !== names) { n.totals.dataset.rows = names; n.totals.replaceChildren(...rows.flatMap(([label]) => [el('dt', '', label), el('dd')])); }
     rows.forEach(([, value], i) => setText(n.totals.children[i * 2 + 1], value));
-    setText(n.note, entry.error ? `Quellsummen nicht lesbar: ${entry.error}` : entry.pending ? 'Energiequellen werden gelesen…' : result && !result.aligned ? 'Waiting for matching source readings before calculating home consumption.' : result?.assumedSolarZero ? 'Solar before its first reading is treated as zero for this estimate.' : sources.devices.length ? 'Device readings are part of home consumption, not added to it.' : 'Self-sufficiency estimates the share supplied without direct grid import.');
+    setText(n.note, entry.error ? `Quellsummen nicht lesbar: ${entry.error}` : entry.pending ? 'Energiequellen werden gelesen…' : result && !result.aligned ? 'Warte auf passende Messwerte aller Quellen, bevor der Hausverbrauch berechnet wird.' : result?.assumedSolarZero ? 'Solar vor dem ersten Messwert zählt für diese Schätzung als null.' : sources.devices.length ? 'Geräte-Messwerte sind im Hausverbrauch enthalten, nicht zusätzlich.' : 'Autarkie schätzt den Anteil, der ohne direkten Netzbezug gedeckt wurde.');
     n.retry.hidden = !entry.error;
   }
   private async fetch(sources: EnergySources, key: string, from: number, to: number, generation: number) {

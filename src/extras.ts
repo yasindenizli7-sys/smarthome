@@ -11,6 +11,25 @@ const watts = (v?: number) => v === undefined ? '—' : v >= 1000 ? `${(v / 1000
 const kwh = (v?: number) => v === undefined ? '—' : `${v.toFixed(1).replace('.', ',')} kWh`;
 const euro = (v: number) => v.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const CONFIRM_MS = 4000;
+/** Häufige englische Zustände und Auswahl-Optionen aus Integrationen auf Deutsch (unbekannte bleiben, wie sie sind). */
+const WORDS: Record<string, string> = {
+  on: 'An', off: 'Aus', idle: 'Bereit', running: 'Läuft', stopped: 'Gestoppt', suspended: 'Pausiert', paused: 'Pausiert',
+  printing: 'Druckt', standby: 'Standby', sleeping: 'Ruht', ready: 'Bereit', error: 'Fehler', ok: 'OK', online: 'Online', offline: 'Offline',
+  connected: 'Verbunden', disconnected: 'Getrennt', open: 'Offen', closed: 'Geschlossen', home: 'Zuhause', not_home: 'Unterwegs', away: 'Abwesend',
+  charging: 'Lädt', discharging: 'Entlädt', full: 'Voll', low: 'Niedrig', high: 'Hoch', medium: 'Mittel', normal: 'Normal', auto: 'Automatisch',
+  heating: 'Heizt', cooling: 'Kühlt', playing: 'Spielt', buffering: 'Lädt', unknown: 'Unbekannt',
+  power: 'Leistung', switch: 'Schaltzustand', enabled: 'Aktiv', disabled: 'Inaktiv', active: 'Aktiv', inactive: 'Inaktiv',
+};
+const UNITS: Record<string, string> = { queries: 'Anfragen', query: 'Anfragen', requests: 'Anfragen', items: 'Einträge', devices: 'Geräte', clients: 'Geräte' };
+/** Klartext für binäre Sensoren nach Geräteklasse: „Verbunden“ statt „An“. */
+const BINARY: Record<string, [string, string]> = {
+  connectivity: ['Verbunden', 'Getrennt'], running: ['Läuft', 'Ruht'], door: ['Offen', 'Zu'], window: ['Offen', 'Zu'], opening: ['Offen', 'Zu'], garage_door: ['Offen', 'Zu'],
+  motion: ['Bewegung', 'Ruhig'], occupancy: ['Belegt', 'Frei'], presence: ['Da', 'Weg'], problem: ['Problem', 'OK'], moisture: ['Nass', 'Trocken'],
+  battery: ['Niedrig', 'OK'], battery_charging: ['Lädt', 'Lädt nicht'], plug: ['Eingesteckt', 'Ausgesteckt'], update: ['Update da', 'Aktuell'], lock: ['Offen', 'Verriegelt'], smoke: ['Rauch!', 'OK'], safety: ['Unsicher', 'Sicher'],
+};
+export const binaryText = (deviceClass: unknown, on: boolean) => { const t = BINARY[String(deviceClass ?? '')]; return t ? t[on ? 0 : 1] : on ? 'An' : 'Aus'; };
+export const german = (word: string) => WORDS[word.toLowerCase()] ?? word;
+const unitDe = (unit: string) => UNITS[unit.toLowerCase()] ?? unit;
 
 abstract class ExtraCard<C> extends HTMLElement {
   protected root = this.attachShadow({ mode: 'open' });
@@ -448,7 +467,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       info.append(name, state);
       row.append(ic, info);
       const r: ControlRow = { item, row, state, armed: 0 };
-      if (TOGGLE.has(domain) && !item.readonly) {
+      if (TOGGLE.has(domain) && !item.readonly && !(domain === 'siren' && item.action)) {
         const b = el('button', 'switch'); b.type = 'button'; b.append(el('span', 'knob'));
         b.addEventListener('click', () => this.toggle(r));
         r.control = b; row.append(b);
@@ -458,7 +477,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         r.up = button('Mehr', 'mdi:plus', () => this.nudge(r, 1), 'round');
         r.value = el('span', 'step-value');
         step.append(r.down, r.value, r.up); row.append(step);
-      } else if (PRESS.has(domain) && !item.readonly) {
+      } else if ((PRESS.has(domain) || (domain === 'siren' && item.action)) && !item.readonly) {
         const b = el('button', 'secondary ctl-press', item.action || 'Los'); b.type = 'button';
         b.addEventListener('click', () => this.toggle(r));
         r.control = b; row.append(b);
@@ -482,8 +501,8 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       return;
     }
     r.armed = 0; r.row.classList.remove('armed'); if (r.timer) clearTimeout(r.timer);
-    if (PRESS.has(domain)) {
-      if (domain === 'scene' || domain === 'script') this.call(domain, 'turn_on', { entity_id: id });
+    if (PRESS.has(domain) || (domain === 'siren' && r.item.action)) {
+      if (domain === 'scene' || domain === 'script' || domain === 'siren') this.call(domain, 'turn_on', { entity_id: id });
       else this.call(domain, 'press', { entity_id: id });
       r.row.classList.add('done'); setText(r.state, 'Ausgeführt ✓');
       r.timer = setTimeout(() => { r.row.classList.remove('done'); this.update(); }, 2500);
@@ -505,8 +524,8 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const d = new Date(state);
       if (!Number.isNaN(d.getTime())) return when(d);
     }
-    const v = Number(state);
-    if (state === '' || !Number.isFinite(v)) return `${state}${unit ? ' ' + unit : ''}`;
+    const v = Number(state); unit = unitDe(unit);
+    if (state === '' || !Number.isFinite(v)) return `${german(state)}${unit ? ' ' + unit : ''}`;
     const set = (this.data as any)?.entities?.[id]?.display_precision;
     const digits = typeof set === 'number' ? set : Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2;
     const text = v.toLocaleString('de-DE', { minimumFractionDigits: typeof set === 'number' ? set : 0, maximumFractionDigits: digits });
@@ -523,15 +542,15 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const on = e?.state === 'on' || e?.state === 'unlocked' || e?.state === 'open';
       r.row.classList.toggle('on', ok && on);
       r.row.classList.toggle('unavailable', !ok);
-      if (PRESS.has(domain)) {
+      if (PRESS.has(domain) || (domain === 'siren' && r.item.action)) {
         const usable = !!e && e.state !== 'unavailable';
         const sub = r.item.subtitle || '';
-        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : domain === 'script' && e!.state === 'on' ? 'Läuft …' : sub ? sub : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : '');
+        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : domain === 'script' && e!.state === 'on' ? 'Läuft …' : sub ? sub : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' && domain !== 'siren' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : '');
         r.row.classList.toggle('unavailable', !usable);
         if (r.control) (r.control as HTMLButtonElement).disabled = !live || !usable;
         continue;
       }
-      if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : on ? 'An' : 'Aus') : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));
+      if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : binaryText(domain === 'binary_sensor' ? e!.attributes.device_class : undefined, on)) : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));
       if (r.control) { r.control.classList.toggle('on', on); r.control.setAttribute('aria-pressed', String(on)); r.control.disabled = !live || !ok; }
       if (r.value) {
         const v = num(e?.state);
@@ -542,7 +561,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       if (r.select) {
         const opts: string[] = Array.isArray(e?.attributes.options) ? e!.attributes.options : [];
         const key = opts.join('|');
-        if (r.select.dataset.key !== key) { r.select.replaceChildren(...opts.map(o => { const op = el('option', '', o); op.value = o; return op; })); r.select.dataset.key = key; }
+        if (r.select.dataset.key !== key) { r.select.replaceChildren(...opts.map(o => { const op = el('option', '', german(o)); op.value = o; return op; })); r.select.dataset.key = key; }
         if (e && r.select.value !== e.state) r.select.value = e.state;
         r.select.disabled = !live || !ok;
         r.state.hidden = true;
@@ -598,9 +617,9 @@ export class FlatwhiteEmbedCard extends ExtraCard<EmbedConfig> {
   update() { if (this.inner && this.data) this.inner.hass = this.data; }
 }
 
-/* ───────────────────────── Spotify (Playlisten + Songs über Spotcast) ───────────────────────── */
+/* ───────────────────────── Spotify (Player + Playlisten + Songs über Spotcast) ───────────────────────── */
 
-export interface SpotifyConfig { title?: string; device: string; script?: string; }
+export interface SpotifyConfig { title?: string; device: string; script?: string; /** media_player der Spotify-Integration für den Player (Standard: media_player.spotify) */ player?: string; }
 interface SpImg { url: string; }
 interface SpPlaylist { name: string; uri?: string; id?: string; external_urls?: { spotify?: string }; images?: SpImg[]; }
 interface SpTrack { name: string; uri: string; artists?: { name: string }[]; album?: { images?: SpImg[] }; }
@@ -608,6 +627,158 @@ interface SpTrack { name: string; uri: string; artists?: { name: string }[]; alb
 const spId = (p: SpPlaylist) => p.id || (p.uri ? p.uri.split(':').pop() : (p.external_urls?.spotify || '').split('/').pop()?.split('?')[0]) || '';
 const spUri = (p: SpPlaylist) => p.uri || (spId(p) ? 'spotify:playlist:' + spId(p) : '');
 const img = (arr?: SpImg[], small = false) => !arr || !arr.length ? '' : (small ? arr[arr.length - 1] : arr[0]).url;
+/** 0:42, 3:07, 1:02:15 */
+export const clock = (sec?: number) => {
+  if (sec === undefined || !Number.isFinite(sec) || sec < 0) return '–:––';
+  const s = Math.floor(sec), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+};
+/** Wo der Song gerade steht: HA meldet die Position nur bei Änderungen, dazwischen läuft die Uhr weiter. */
+export function playhead(e: Entity | undefined, now = Date.now()): number | undefined {
+  const pos = num(e?.attributes.media_position);
+  if (pos === undefined) return undefined;
+  const dur = num(e?.attributes.media_duration);
+  const at = Date.parse(String(e?.attributes.media_position_updated_at || ''));
+  const p = e?.state === 'playing' && Number.isFinite(at) ? pos + Math.max(0, now - at) / 1000 : pos;
+  return dur ? Math.min(p, dur) : p;
+}
+const REPEAT_NEXT: Record<string, string> = { off: 'all', all: 'one', one: 'off' };
+
+type PlayerNodes = {
+  root: HTMLElement; art: HTMLElement; title: HTMLElement; artist: HTMLElement; source: HTMLSelectElement; sourceWrap: HTMLElement;
+  bar: HTMLElement; fill: HTMLElement; elapsed: HTMLElement; remaining: HTMLElement;
+  shuffle: HTMLButtonElement; prev: HTMLButtonElement; play: HTMLButtonElement; next: HTMLButtonElement; repeat: HTMLButtonElement;
+  volume: HTMLInputElement; mute: HTMLButtonElement;
+};
+
+/** Now Playing mit Cover, Zeitleiste, Zurück / Pause / Weiter, Zufall, Wiederholen, Lautstärke und Gerät. */
+class SpotifyPlayer {
+  n: PlayerNodes;
+  private tick?: ReturnType<typeof setInterval>;
+  private pendingPlay?: { want: boolean; until: number };
+  private volumeHeld = 0;
+  private lastArt = '';
+  constructor(private card: FlatwhiteSpotifyCard, private id: string) {
+    const root = el('section', 'sp-player idle');
+    const art = el('div', 'sp-art'); art.append(icon('mdi:music-note'));
+    const meta = el('div', 'sp-now');
+    const title = el('div', 'sp-now-title');
+    const artist = el('div', 'sp-now-artist');
+    const sourceWrap = el('label', 'sp-source');
+    sourceWrap.append(icon('mdi:speaker'));
+    const source = el('select') as HTMLSelectElement;
+    source.setAttribute('aria-label', 'Wiedergabe auf');
+    source.addEventListener('change', () => this.svc('select_source', { source: source.value }));
+    sourceWrap.append(source);
+    meta.append(title, artist, sourceWrap);
+    const top = el('div', 'sp-top'); top.append(art, meta);
+    const time = el('div', 'sp-time');
+    const bar = el('div', 'sp-progress'); bar.setAttribute('role', 'slider'); bar.setAttribute('aria-label', 'Songposition'); bar.tabIndex = 0;
+    const fill = el('span'); bar.append(fill);
+    bar.addEventListener('click', (ev) => this.seek(ev as MouseEvent));
+    const elapsed = el('span', 'sp-t'), remaining = el('span', 'sp-t');
+    const times = el('div', 'sp-times'); times.append(elapsed, remaining);
+    time.append(bar, times);
+    const ctl = el('div', 'sp-controls');
+    const shuffle = button('Zufallswiedergabe', 'mdi:shuffle-variant', () => this.svc('shuffle_set', { shuffle: !this.e()?.attributes.shuffle }), 'sp-ctl sp-small');
+    const prev = button('Vorheriger Song', 'mdi:skip-previous', () => this.svc('media_previous_track'), 'sp-ctl');
+    const play = button('Abspielen', 'mdi:play', () => this.toggle(), 'sp-ctl sp-play');
+    const next = button('Nächster Song', 'mdi:skip-next', () => this.svc('media_next_track'), 'sp-ctl');
+    const repeat = button('Wiederholen', 'mdi:repeat', () => this.svc('repeat_set', { repeat: REPEAT_NEXT[String(this.e()?.attributes.repeat || 'off')] || 'off' }), 'sp-ctl sp-small');
+    ctl.append(shuffle, prev, play, next, repeat);
+    const vol = el('div', 'sp-volume');
+    const mute = button('Stumm', 'mdi:volume-low', () => this.svc('volume_set', { volume_level: (num(this.e()?.attributes.volume_level) ?? 0) > 0 ? 0 : 0.4 }), 'sp-ctl sp-small');
+    const volume = el('input') as HTMLInputElement;
+    Object.assign(volume, { type: 'range', min: '0', max: '100', step: '1' });
+    volume.setAttribute('aria-label', 'Lautstärke');
+    volume.addEventListener('input', () => { this.volumeHeld = Date.now(); this.paintVolume(); });
+    volume.addEventListener('change', () => { this.volumeHeld = Date.now(); this.svc('volume_set', { volume_level: Number(volume.value) / 100 }); });
+    const loud = el('span', 'sp-vol-max'); loud.append(icon('mdi:volume-high'));
+    vol.append(mute, volume, loud);
+    root.append(top, time, ctl, vol);
+    this.n = { root, art, title, artist, source, sourceWrap, bar, fill, elapsed, remaining, shuffle, prev, play, next, repeat, volume, mute };
+  }
+  private e() { return this.card.entity(this.id); }
+  private svc(service: string, data: Record<string, unknown> = {}) { this.card.service('media_player', service, { entity_id: this.id, ...data }); }
+  private toggle() {
+    const e = this.e();
+    const playing = e?.state === 'playing';
+    this.pendingPlay = { want: !playing, until: Date.now() + 6000 };
+    if (playing) this.svc('media_pause');
+    else if (e && e.state !== 'paused' && this.n.source.value) { this.svc('select_source', { source: this.n.source.value }); setTimeout(() => this.svc('media_play'), 1200); }
+    else this.svc('media_play');
+    this.render();
+  }
+  private seek(ev: MouseEvent) {
+    const dur = num(this.e()?.attributes.media_duration);
+    if (!dur) return;
+    const r = this.n.bar.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+    this.svc('media_seek', { seek_position: Math.round(f * dur) });
+  }
+  private paintVolume() { this.n.volume.style.setProperty('--v', `${this.n.volume.value}%`); }
+  start() { if (!this.tick) this.tick = setInterval(() => this.paintTime(), 1000); }
+  stop() { if (this.tick) clearInterval(this.tick); this.tick = undefined; }
+  private paintTime() {
+    const e = this.e();
+    const dur = num(e?.attributes.media_duration);
+    const pos = playhead(e);
+    setText(this.n.elapsed, pos === undefined ? '' : clock(pos));
+    setText(this.n.remaining, dur === undefined ? '' : '−' + clock(Math.max(0, dur - (pos ?? 0))));
+    this.n.fill.style.width = dur && pos !== undefined ? `${(pos / dur) * 100}%` : '0%';
+    this.n.bar.setAttribute('aria-valuetext', pos === undefined ? 'unbekannt' : `${clock(pos)} von ${clock(dur)}`);
+  }
+  render() {
+    const e = this.e();
+    const a = e?.attributes || {};
+    const online = !!e && valid(e.state);
+    let playing = e?.state === 'playing';
+    if (this.pendingPlay) { if (Date.now() > this.pendingPlay.until || this.pendingPlay.want === playing) this.pendingPlay = undefined; else playing = this.pendingPlay.want; }
+    const hasTrack = online && !!a.media_title;
+    this.n.root.classList.toggle('idle', !hasTrack);
+    this.n.root.classList.toggle('playing', playing);
+    setText(this.n.title, !e ? 'Spotify nicht gefunden' : hasTrack ? String(a.media_title) : 'Gerade läuft nichts');
+    setText(this.n.artist, hasTrack ? [a.media_artist, a.media_album_name].filter(Boolean).join(' · ') : 'Tippe auf ▶ zum Weiterhören oder wähle unten eine Playlist');
+    const pic = hasTrack ? String(a.entity_picture || '') : '';
+    if (pic !== this.lastArt) {
+      this.lastArt = pic;
+      this.n.art.style.backgroundImage = pic ? `url("${pic}")` : '';
+      this.n.art.classList.toggle('has-art', !!pic);
+      this.n.root.style.setProperty('--sp-art', pic ? `url("${pic}")` : 'none');
+    }
+    // Geräte (Spotify Connect)
+    const list = (Array.isArray(a.source_list) ? a.source_list : []) as string[];
+    const cur = a.source ? String(a.source) : '';
+    const opts = [...new Set([...(cur ? [cur] : []), ...list])];
+    const sig = opts.join('\u0000');
+    if (this.n.source.dataset.sig !== sig) {
+      this.n.source.dataset.sig = sig;
+      this.n.source.replaceChildren(...opts.map((o) => { const op = el('option', '', o) as HTMLOptionElement; op.value = o; return op; }));
+    }
+    if (cur) this.n.source.value = cur;
+    this.n.sourceWrap.hidden = !opts.length;
+    // Tasten
+    const ic = this.n.play.querySelector('ha-icon');
+    ic?.setAttribute('icon', playing ? 'mdi:pause' : 'mdi:play');
+    this.n.play.setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
+    this.n.play.title = this.n.play.getAttribute('aria-label')!;
+    const live = hasTrack && online;
+    for (const b of [this.n.prev, this.n.next, this.n.shuffle, this.n.repeat, this.n.mute]) b.disabled = !live;
+    this.n.play.disabled = !online;
+    this.n.volume.disabled = !live;
+    this.n.shuffle.classList.toggle('on', !!a.shuffle);
+    this.n.shuffle.setAttribute('aria-pressed', String(!!a.shuffle));
+    const rep = String(a.repeat || 'off');
+    this.n.repeat.classList.toggle('on', rep !== 'off');
+    this.n.repeat.querySelector('ha-icon')?.setAttribute('icon', rep === 'one' ? 'mdi:repeat-once' : 'mdi:repeat');
+    this.n.repeat.setAttribute('aria-label', rep === 'one' ? 'Song wiederholen' : rep === 'all' ? 'Playlist wiederholen' : 'Wiederholen aus');
+    const vl = num(a.volume_level);
+    if (Date.now() - this.volumeHeld > 2500 && vl !== undefined) { this.n.volume.value = String(Math.round(vl * 100)); this.paintVolume(); }
+    this.n.mute.querySelector('ha-icon')?.setAttribute('icon', vl === 0 ? 'mdi:volume-off' : 'mdi:volume-low');
+    this.paintTime();
+    if (playing) this.start(); else this.stop();
+  }
+}
 
 export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
   private playlists: SpPlaylist[] = [];
@@ -617,20 +788,29 @@ export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
   private tracks: SpTrack[] = [];
   private body?: HTMLElement;
   private playingUri?: string;
+  private showAll = false;
 
+  private player?: SpotifyPlayer;
   setConfig(config: SpotifyConfig) {
     if (!config?.device) throw new Error('Bitte „device:“ (Spotcast-Media-Player) angeben.');
     this.config = { ...config };
     this.build();
   }
+  /** für den Player */
+  entity(id: string) { return this.e(id); }
+  service(domain: string, service: string, data: Record<string, unknown>) { this.call(domain, service, data); }
+  connectedCallback() { if (this.player && this.data) this.player.render(); }
+  disconnectedCallback() { this.player?.stop(); }
   private build() {
     const card = this.frame('spotify');
     const head = el('header');
     const glyph = el('div', 'badge'); glyph.append(icon('mdi:spotify'));
     const titles = el('div', 'titles'); titles.append(el('h2', 'title', this.config.title || 'Musik'));
     head.append(glyph, titles);
+    this.player = new SpotifyPlayer(this, this.config.player || 'media_player.spotify');
     this.body = el('div', 'sp-body');
-    card.append(head, this.body);
+    const lib = el('h3', 'sp-section', 'Deine Playlisten');
+    card.append(head, this.player.n.root, lib, this.body);
     this.renderLoading();
   }
   private renderLoading() { if (this.body) this.body.replaceChildren(el('div', 'sp-hint', 'Lade Playlisten …')); }
@@ -638,11 +818,13 @@ export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
   update() {
     if (!this.data) return;
     if (!this.loaded) { this.loaded = true; void this.loadPlaylists(); }
+    this.player?.render();
     this.markPlaying();
   }
   private nowUri() {
+    const p = this.e(this.config.player || 'media_player.spotify');
     const d = this.e(this.config.device);
-    return (d?.attributes.media_content_id as string) || undefined;
+    return (p?.attributes.media_content_id as string) || (d?.attributes.media_content_id as string) || undefined;
   }
   private markPlaying() {
     const u = this.nowUri();
@@ -670,7 +852,9 @@ export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
     liked.append(li, el('div', 'sp-name', 'Lieblingssongs'));
     liked.addEventListener('click', () => this.playLiked());
     grid.append(liked);
-    for (const p of this.playlists) {
+    const LIMIT = 11;
+    const shown = this.showAll ? this.playlists : this.playlists.slice(0, LIMIT);
+    for (const p of shown) {
       const t = el('button', 'sp-tile'); t.type = 'button';
       const cover = el('div', 'sp-cover');
       const u = img(p.images); if (u) (cover.style.backgroundImage = `url("${u}")`);
@@ -678,7 +862,13 @@ export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
       t.addEventListener('click', () => this.openPlaylist(p));
       grid.append(t);
     }
-    this.body.replaceChildren(grid);
+    const parts: HTMLElement[] = [grid];
+    if (this.playlists.length > LIMIT) {
+      const more = el('button', 'secondary sp-more', this.showAll ? 'Weniger zeigen' : `Alle ${this.playlists.length} Playlisten zeigen`); more.type = 'button';
+      more.addEventListener('click', () => { this.showAll = !this.showAll; this.renderGrid(); });
+      parts.push(more);
+    }
+    this.body.replaceChildren(...parts);
   }
   private openPlaylist(p: SpPlaylist) {
     this.current = p; this.view = 'tracks'; this.tracks = [];

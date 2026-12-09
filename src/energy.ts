@@ -445,7 +445,7 @@ export class FlatwhiteEnergyCard extends HTMLElement {
     card.toggleAttribute('data-empty', !anchor);
     if (!anchor) {
       setText(n.when, this.fetching || !this.fetchedAt ? 'Zähler wird gelesen…' : '');
-      setText(n.empty, this.failed || (this.fetching || !this.fetchedAt ? '' : 'No readings yet. Meters that report through ESB Networks arrive a day or two late, so check back tomorrow.'));
+      setText(n.empty, this.failed || (this.fetching || !this.fetchedAt ? '' : 'Noch keine Messwerte für diesen Zeitraum.'));
       return;
     }
     const locale = this.locale();

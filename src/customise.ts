@@ -15,7 +15,7 @@ export type CustomiseConfig = {
   overview?: { order?: CardKey[]; hidden?: CardKey[] };
   hidden_entities?: string[];
 };
-export type Room = { id: string; name: string; icon: string };
+export type Room = { id: string; name: string; icon: string; /** false: nicht in der Räume-Karte der Übersicht (z. B. ein System-Tab) */ overview?: boolean };
 
 export function customiseRooms(rooms: Room[], c?: CustomiseConfig): { all: Room[]; visible: Room[] } {
   const r = c?.rooms;

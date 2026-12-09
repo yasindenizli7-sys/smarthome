@@ -213,7 +213,7 @@ export class FlatwhiteTvCard extends HTMLElement {
     const a = tv?.attributes ?? {};
 
     setText(n.name, this.config.name || 'TV');
-    const what = a.media_title || a.app_name || a.source;
+    const what = a.media_title || appLabel(a.app_name) || a.source;
     setText(n.status, on ? ['An', what].filter(Boolean).join(' · ') : state === 'unavailable' ? 'Nicht verfügbar' : 'Aus');
     n.card.classList.toggle('on', on);
     n.power.classList.toggle('active', on);
@@ -269,4 +269,20 @@ export class FlatwhiteTvCard extends HTMLElement {
     select.value = a.source && sources.includes(a.source) && !apps.some(([s]) => s === a.source) ? a.source : '';
     select.disabled = !on || this.busy;
   }
+}
+
+const APPS: Record<string, string> = {
+  'com.netflix.ninja': 'Netflix', 'com.netflix.mediaclient': 'Netflix', 'com.google.android.youtube.tv': 'YouTube', 'com.google.android.youtube.tvkids': 'YouTube Kids',
+  'com.disney.disneyplus': 'Disney+', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.spotify.tv.android': 'Spotify', 'com.apple.atve.androidtv.appletv': 'Apple TV',
+  'de.zdf.android.zdfmediathek': 'ZDF', 'de.swr.avp.ard.tv': 'ARD', 'com.zattoo.player': 'Zattoo', 'tv.waipu.app.waipu': 'waipu.tv', 'com.plexapp.android': 'Plex',
+  'org.jellyfin.androidtv': 'Jellyfin', 'com.google.android.tvlauncher': 'Startseite', 'com.google.android.apps.tv.launcherx': 'Startseite', 'com.dazn': 'DAZN', 'com.wbd.stream': 'Max',
+};
+/** Android-Paketnamen („com.iptvo.app“) lesbar machen: bekannte Apps beim Namen, sonst der sprechende Teil („Iptvo“). */
+export function appLabel(name?: string) {
+  if (!name) return '';
+  if (APPS[name]) return APPS[name];
+  if (!/^[a-z][\w]*(\.[\w]+)+$/i.test(name)) return name;
+  const skip = new Set(['com', 'de', 'org', 'net', 'tv', 'app', 'android', 'google', 'apps', 'player', 'mobile', 'atv', 'androidtv', 'leanback']);
+  const part = name.split('.').find(p => !skip.has(p.toLowerCase())) || name.split('.')[1] || name;
+  return part.charAt(0).toUpperCase() + part.slice(1);
 }

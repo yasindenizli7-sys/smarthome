@@ -11,7 +11,7 @@ export interface WeatherConfig { type?: string; entity: string; name?: string; }
 
 interface Forecast { datetime: string; condition?: string; temperature?: number; templow?: number; precipitation?: number; wind_speed?: number; }
 
-const LOOK: Record<string, [string, string, string]> = {
+export const LOOK: Record<string, [string, string, string]> = {
   // condition: [icon, night icon, tint]
   sunny: ['mdi:weather-sunny', 'mdi:weather-night', '#ffb340'],
   'clear-night': ['mdi:weather-night', 'mdi:weather-night', '#b7c4ff'],
@@ -29,7 +29,7 @@ const LOOK: Record<string, [string, string, string]> = {
   'windy-variant': ['mdi:weather-windy-variant', 'mdi:weather-windy-variant', '#7fd1c7'],
   exceptional: ['mdi:alert-circle-outline', 'mdi:alert-circle-outline', '#ff6b5a'],
 };
-const WORDS: Record<string, string> = {
+export const WORDS: Record<string, string> = {
   sunny: 'Sonnig', 'clear-night': 'Klar', partlycloudy: 'Teilweise bewölkt', cloudy: 'Bewölkt', fog: 'Nebel', rainy: 'Regen',
   pouring: 'Starkregen', lightning: 'Gewitter', 'lightning-rainy': 'Gewitter', snowy: 'Schnee', 'snowy-rainy': 'Schneeregen',
   hail: 'Hagel', windy: 'Windig', 'windy-variant': 'Windig', exceptional: 'Unwetter',

@@ -70,7 +70,7 @@ function run(hass:Hass,exclude:Set<string>,car?:CarSelection):Discovered{
   const areaOf=(id:string):string|undefined=>{const a=reg[id]?.area_id||device(id)?.area_id;return a&&areas[a]&&!exclude.has(a)?a:undefined;};
   const friendly=(id:string)=>String(hass.states[id]?.attributes.friendly_name||id.split('.')[1].replace(/_/g,' '));
   /** "Living room Sofa lamp" in the Living room area reads as just "Sofa lamp". */
-  const shortName=(id:string,area?:string)=>{const full=friendly(id).trim();const an=area?String(areas[area]?.name||''):'';if(an&&full.toLowerCase().startsWith(an.toLowerCase())){const rest=full.slice(an.length).replace(/^[\s\-–·:]+/,'');if(rest)return rest.charAt(0).toUpperCase()+rest.slice(1);}return full;};
+  const shortName=(id:string,area?:string)=>{const full=friendly(id).trim();const an=area?String(areas[area]?.name||''):'';/* nur ein eigenes Wort kürzen: „Bad Spiegel“ → „Spiegel“, aber „Badlicht“ bleibt (deutsche Komposita) */if(an&&full.toLowerCase().startsWith(an.toLowerCase())&&/^[\s\-–·:]/.test(full.slice(an.length))){const rest=full.slice(an.length).replace(/^[\s\-–·:]+/,'');if(rest)return rest.charAt(0).toUpperCase()+rest.slice(1);}return full;};
   const prefixOf=(id:string,domain:string,suffix:string)=>id.startsWith(domain+'.')&&id.endsWith(suffix)?id.slice(domain.length+1,-suffix.length):undefined;
   /** First entity whose id has the shape, preferring one from the expected integration. */
   const find=(domain:string,suffix:string,platforms:string[]=[],ok:(id:string)=>boolean=()=>true)=>{const all=ids.filter(id=>prefixOf(id,domain,suffix)!==undefined&&ok(id));return all.find(id=>platforms.includes(platform(id)||''))||all[0];};

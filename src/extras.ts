@@ -728,3 +728,135 @@ export class FlatwhiteSpotifyCard extends ExtraCard<SpotifyConfig> {
     else this.call('spotcast', 'play_liked_songs', { media_player: { entity_id: this.config.device } });
   }
 }
+
+/* ───────────────────────── Heizungs-Abgleich (Ampel pro Raum) ───────────────────────── */
+
+export interface BalanceRoom {
+  name: string;
+  icon?: string;
+  /** climate: liefert Ist- und Zieltemperatur, Tippen öffnet die Details */
+  climate?: string;
+  /** sensor: Ventilöffnung in % */
+  valve?: string;
+  /** sensor: echte Raumtemperatur, falls das Thermostat falsch misst */
+  temperature?: string;
+  /** feste Zieltemperatur statt der des Thermostats */
+  target?: number;
+  /** Text statt Ventilbalken, z. B. für eine Fußbodenheizung: zeigt „an/aus" des climate */
+  heater?: boolean;
+}
+export interface BalanceConfig { title?: string; icon?: string; outside?: string; rooms: BalanceRoom[]; }
+
+type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'none';
+const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', none: '—' };
+type BalanceRow = { room: BalanceRoom; row: HTMLElement; dot: HTMLElement; verdict: HTMLElement; now: HTMLElement; goal: HTMLElement; fill?: HTMLElement; valve?: HTMLElement };
+
+export function judge(cur?: number, goal?: number, valve?: number): Verdict {
+  if (cur === undefined || goal === undefined) return 'none';
+  /* über Ziel ist nur ein Abgleich-Thema, wenn das Ventil trotzdem noch spürbar offen ist */
+  if (cur >= goal + 0.8) return valve !== undefined && valve >= 20 ? 'warm' : 'over';
+  if (cur >= goal - 0.3) return valve !== undefined && valve >= 95 ? 'limit' : 'ok';
+  return valve !== undefined && valve >= 90 ? 'cold' : 'heating';
+}
+
+export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
+  private rows: BalanceRow[] = [];
+  private statusNode?: HTMLElement;
+  private chip?: HTMLElement;
+  private hint?: HTMLElement;
+  getCardSize() { return 2 + this.config.rooms.length; }
+  setConfig(config: BalanceConfig) {
+    if (!config?.rooms?.length) throw new Error('Bitte mindestens einen Raum angeben.');
+    this.config = { ...config };
+    this.build();
+    this.update();
+  }
+  private build() {
+    const card = this.frame('balance');
+    const head = el('header');
+    const glyph = el('div', 'badge'); glyph.append(icon(this.config.icon || 'mdi:radiator'));
+    const titles = el('div', 'titles');
+    titles.append(el('h2', 'title', this.config.title || 'Heizungs-Abgleich'));
+    this.statusNode = el('p', 'status');
+    titles.append(this.statusNode);
+    head.append(glyph, titles);
+    if (this.config.outside) { this.chip = el('span', 'chip'); head.append(this.chip); }
+    const list = el('div', 'bal-list');
+    this.rows = this.config.rooms.map(room => {
+      const row = el('button', 'bal'); row.type = 'button';
+      if (room.climate) row.addEventListener('click', () => moreInfo(this, room.climate!));
+      const ic = el('div', 'bal-icon'); ic.append(icon(room.icon || 'mdi:radiator'));
+      const info = el('div', 'bal-info');
+      const top = el('div', 'bal-top');
+      const name = el('span', 'bal-name', room.name);
+      const now = el('span', 'bal-now');
+      top.append(name, now);
+      const mid = el('div', 'bal-mid');
+      const pill = el('span', 'bal-verdict');
+      const dot = el('i', 'bal-dot');
+      const verdict = el('span');
+      pill.append(dot, verdict);
+      const goal = el('span', 'bal-goal');
+      mid.append(pill, goal);
+      info.append(top, mid);
+      const r: BalanceRow = { room, row, dot, verdict, now, goal };
+      if (room.valve || room.heater) {
+        const meter = el('div', 'bal-meter');
+        const track = el('div', 'bal-track'); const fill = el('span'); track.append(fill);
+        const valve = el('span', 'bal-valve');
+        meter.append(track, valve);
+        if (room.heater) track.hidden = true;
+        info.append(meter);
+        r.fill = fill; r.valve = valve;
+      }
+      row.append(ic, info);
+      list.append(row);
+      return r;
+    });
+    this.hint = el('p', 'bal-hint');
+    card.append(head, list, this.hint);
+  }
+  update() {
+    if (!this.card) return;
+    const outside = this.config.outside ? this.e(this.config.outside) : undefined;
+    const out = outside ? num(outside.entity_id.startsWith('weather.') ? outside.attributes.temperature : outside.state) : undefined;
+    if (this.chip) setText(this.chip, out === undefined ? 'draußen —' : `draußen ${deg(out)}`);
+    const verdicts: { name: string; v: Verdict; valve?: number }[] = [];
+    for (const r of this.rows) {
+      const c = this.e(r.room.climate);
+      const cur = r.room.temperature ? this.n(r.room.temperature) : num(c?.attributes.current_temperature);
+      const goal = r.room.target ?? num(c?.attributes.temperature);
+      const valve = r.room.valve ? this.n(r.room.valve) : undefined;
+      const heaterOn = !!c && valid(c.state) && c.state !== 'off';
+      const v = r.room.heater ? (cur === undefined ? 'none' : judge(cur, goal)) : judge(cur, goal, valve);
+      if (!r.room.heater) verdicts.push({ name: r.room.name, v, valve });
+      r.row.dataset.v = v;
+      setText(r.now, deg(cur));
+      setText(r.goal, goal === undefined ? '' : `Ziel ${deg(goal)}`);
+      setText(r.verdict, VERDICT[v]);
+      if (r.valve) {
+        if (r.room.heater) setText(r.valve, heaterOn ? 'Fußbodenheizung an' : 'Fußbodenheizung aus');
+        else {
+          setText(r.valve, valve === undefined ? 'Ventil —' : `Ventil ${Math.round(valve)} %`);
+          if (r.fill) r.fill.style.width = `${Math.max(0, Math.min(100, valve ?? 0))}%`;
+        }
+        r.valve.classList.toggle('on', r.room.heater ? heaterOn : false);
+      }
+    }
+    const cold = verdicts.filter(x => x.v === 'cold');
+    const warm = verdicts.filter(x => x.v === 'warm');
+    const limit = verdicts.filter(x => x.v === 'limit');
+    const names = (l: { name: string }[]) => l.map(x => x.name).join(', ');
+    const problems = cold.length + warm.length;
+    setText(this.statusNode!, problems === 0 ? (limit.length ? `Alles warm · ${names(limit)} am Limit` : 'Alle Räume warm genug') : `${problems} ${problems === 1 ? 'Raum braucht' : 'Räume brauchen'} Aufmerksamkeit`);
+    this.card.dataset.state = cold.length ? 'cold' : warm.length ? 'warm' : 'ok';
+    let tip: string;
+    if (cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'bekommt' : 'bekommen'} zu wenig Wasser: dort Voreinstellung +1 – oder die warmen Räume drosseln.`;
+    else if (warm.length) tip = `${names(warm)} ${warm.length === 1 ? 'schießt' : 'schießen'} übers Ziel: Voreinstellung −1, dann bleibt mehr für die anderen.`;
+    else if (limit.length) tip = `${names(limit)} schafft das Ziel nur mit fast offenem Ventil – an kalten Tagen genau beobachten.`;
+    else if (verdicts.length && verdicts.every(x => x.valve !== undefined && x.valve < 5)) tip = 'Gerade kein Heizbedarf – alle Ventile zu. Bewerten, wenn morgens alle Räume gleichzeitig heizen.';
+    else tip = 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.';
+    if (out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
+    setText(this.hint!, tip);
+  }
+}

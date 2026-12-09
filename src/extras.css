@@ -190,6 +190,15 @@ header { display: flex; align-items: center; gap: 13px; }
 .bal-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); transition: width .6s ease; }
 .bal-valve { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bal-valve.on { color: var(--hot); }
+.bal-curve { display: flex; flex-direction: column; gap: 8px; }
+.bal-curve-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 0 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.bal-curve-title { color: var(--fg); font-size: 13px; }
+.bal-curve-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.bal-cv { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 16px; background: var(--well); text-align: left; font: inherit; color: inherit; border: 0; }
+button.bal-cv { cursor: pointer; transition: transform .15s ease; }
+button.bal-cv:active { transform: scale(.97); }
+.bal-cv-label { font-size: 11px; font-weight: 600; color: var(--muted); }
+.bal-cv-value { font-size: 18px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .bal-hint { margin: 0; font-size: 13px; line-height: 1.45; font-weight: 550; color: var(--muted); padding: 11px 14px; border-radius: 16px; background: color-mix(in srgb, var(--well) 60%, transparent); }
 .balance[data-state="cold"] .bal-hint { color: var(--fg); background: color-mix(in srgb, var(--bad) 12%, var(--well)); }
 .balance[data-state="warm"] .bal-hint { color: var(--fg); background: color-mix(in srgb, var(--warm) 12%, var(--well)); }

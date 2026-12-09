@@ -936,7 +936,15 @@ export interface BalanceRoom {
   /** Text statt Ventilbalken, z. B. für eine Fußbodenheizung: zeigt „an/aus" des climate */
   heater?: boolean;
 }
-export interface BalanceConfig { title?: string; icon?: string; outside?: string; rooms: BalanceRoom[]; }
+/** Heizkurve der Therme als Notiz (input_number / input_datetime): Home Assistant steuert die Therme nicht, rechnet aber den Vorlauf mit. */
+export interface BalanceCurve { slope?: string; level?: string; room?: string; changed?: string; }
+export interface BalanceConfig { title?: string; icon?: string; outside?: string; rooms: BalanceRoom[]; curve?: BalanceCurve; }
+
+/** Vorlauf-Sollwert der Viessmann-Heizkennlinie (Formel aus der Vitotronic-Doku; trifft die Werte im Display). */
+export function flowTemp(outside: number, room: number, slope: number, level: number) {
+  const d = outside - room;
+  return room + level - slope * d * (1.4347 + 0.021 * d + 247.9e-6 * d * d);
+}
 
 type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'none';
 const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', none: '—' };
@@ -955,6 +963,7 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
   private statusNode?: HTMLElement;
   private chip?: HTMLElement;
   private hint?: HTMLElement;
+  private curve?: { slope: HTMLElement; level: HTMLElement; room: HTMLElement; flow: HTMLElement; changed: HTMLElement };
   getCardSize() { return 2 + this.config.rooms.length; }
   setConfig(config: BalanceConfig) {
     if (!config?.rooms?.length) throw new Error('Bitte mindestens einen Raum angeben.');
@@ -1005,7 +1014,24 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
       return r;
     });
     this.hint = el('p', 'bal-hint');
-    card.append(head, list, this.hint);
+    card.append(head, list);
+    const cv = this.config.curve;
+    if (cv?.slope) {
+      const box = el('div', 'bal-curve');
+      const top = el('div', 'bal-curve-head'); const changed = el('span', 'bal-curve-when');
+      top.append(el('span', 'bal-curve-title', 'Heizkurve an der Therme'), changed);
+      const grid = el('div', 'bal-curve-grid');
+      const cell = (label: string, entity?: string) => {
+        const c = el(entity ? 'button' : 'div', 'bal-cv') as HTMLElement; const v = el('span', 'bal-cv-value');
+        if (entity) { (c as HTMLButtonElement).type = 'button'; c.addEventListener('click', () => moreInfo(this, entity)); }
+        c.append(el('span', 'bal-cv-label', label), v); grid.append(c); return v;
+      };
+      this.curve = { slope: cell('Neigung', cv.slope), level: cell('Niveau', cv.level), room: cell('Raum-Soll', cv.room), flow: cell('Vorlauf jetzt'), changed };
+      if (!cv.level) this.curve.level.parentElement!.hidden = true;
+      if (!cv.room) this.curve.room.parentElement!.hidden = true;
+      box.append(top, grid); card.append(box);
+    }
+    card.append(this.hint);
   }
   update() {
     if (!this.card) return;
@@ -1047,7 +1073,21 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     else if (limit.length) tip = `${names(limit)} schafft das Ziel nur mit fast offenem Ventil – an kalten Tagen genau beobachten.`;
     else if (verdicts.length && verdicts.every(x => x.valve !== undefined && x.valve < 5)) tip = 'Gerade kein Heizbedarf – alle Ventile zu. Bewerten, wenn morgens alle Räume gleichzeitig heizen.';
     else tip = 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.';
+    if (cold.length && this.config.curve?.level) tip += ' Steht sie schon auf N: Niveau an der Therme +1.';
     if (out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
     setText(this.hint!, tip);
+    if (this.curve) {
+      const cv = this.config.curve!;
+      const slope = this.n(cv.slope), level = cv.level ? this.n(cv.level) : 0, room = cv.room ? this.n(cv.room) : 20;
+      const comma = (v: number, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+      setText(this.curve.slope, slope === undefined ? '—' : comma(slope, 1));
+      setText(this.curve.level, level === undefined ? '—' : `${level > 0 ? '+' : ''}${comma(level)} K`);
+      setText(this.curve.room, room === undefined ? '—' : `${comma(room)}°`);
+      const flow = out !== undefined && slope !== undefined && level !== undefined && room !== undefined ? flowTemp(out, room, slope, level) : undefined;
+      setText(this.curve.flow, flow === undefined ? '—' : `≈ ${comma(flow)}°`);
+      const ch = cv.changed ? this.e(cv.changed) : undefined;
+      const d = ch && valid(ch.state) ? new Date(ch.state.replace(' ', 'T')) : undefined;
+      setText(this.curve.changed, d && !Number.isNaN(d.getTime()) ? `geändert ${when(d)}` : '');
+    }
   }
 }

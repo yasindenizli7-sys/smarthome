@@ -15,3 +15,8 @@ test('Abgleich-Ampel bewertet Räume', () => {
   expect(judge(30, 24)).toBe('over');
   expect(judge(undefined, 22, 10)).toBe('none');
 });
+
+test('Heizkurve rechnet wie das Viessmann-Display (Neigung 1,3 · Niveau 0 · Raum 23 °C)', async () => {
+  const { flowTemp } = await import('../src/extras');
+  expect([20, 10, 0, -10, -20].map(t => Math.round(flowTemp(t, 23, 1.3, 0)))).toEqual([28, 43, 55, 66, 78]);
+});

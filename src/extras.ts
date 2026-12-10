@@ -1,4 +1,4 @@
-import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, type Hass, type Entity } from './types';
+import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, setStyleProp, type Hass, type Entity } from './types';
 import css from './extras.css' with { type: 'text' };
 import glass from './glass.css' with { type: 'text' };
 
@@ -1125,5 +1125,267 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
       setText(this.curve.changed, d && !Number.isNaN(d.getTime()) ? `zuletzt verstellt ${when(d)}` : '');
     }
     for (const p of this.presets) { const st = this.e(p.room.preset)?.state; setText(p.value, valid(st) ? (st!.toUpperCase() === 'N' ? 'N · offen' : `Stufe ${st}`) : '—'); }
+  }
+}
+
+/* ───────────────────────── Strom-Skala ───────────────────────── */
+
+export interface StromPart { name: string; statistic: string; today?: string; icon?: string; color?: string }
+export interface StromConfig {
+  title?: string; icon?: string;
+  /** Gesamtverbrauch: Statistik des Netzbezugs (kWh) … */
+  statistic: string;
+  /** … und optional der Tageszähler, damit „heute“ live ist. */
+  today?: string;
+  /** Verbraucher mit eigener Messung; der Rest wird als „Rest der Wohnung“ gezeigt. */
+  parts: StromPart[];
+  rest_name?: string;
+  /** Wie viele Tage die Tages-Skala zeigt (Standard 14). */
+  days?: number;
+  /** Sensor mit den heute erlaubten kWh (z. B. aus dem Jahresbudget). */
+  budget_day?: string;
+  /** Jahr: Prognose, bisheriger Verbrauch im Abrechnungsjahr und Budget (Entitäten). */
+  forecast?: string; used?: string; budget?: string;
+}
+export interface StromDay { day: number; total: number; parts: number[]; rest: number; missing: boolean }
+type YearState = 'ok' | 'tight' | 'over' | 'none';
+
+const STROM_COLORS = ['#ff7a45', '#f2b233', '#4aa3ff', '#a77bea', '#30b864'];
+const STROM_REFRESH_MS = 30 * 60000;
+const dayStart = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const kwhShort = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kWh`;
+const kwhWhole = (v: number) => `${Math.round(v).toLocaleString('de-DE')} kWh`;
+
+/** Ein Tag: gemessene Verbraucher, Rest = Gesamt minus Summe der Teile (nie negativ, Gesamt nie kleiner als die Teile). */
+export function splitDay(total: number | undefined, parts: (number | undefined)[]) {
+  const p = parts.map(v => Math.max(0, v ?? 0));
+  const sum = p.reduce((s, v) => s + v, 0);
+  const t = Math.max(total ?? 0, sum);
+  return { total: t, parts: p, rest: Math.max(0, t - sum) };
+}
+
+/** Ampel fürs Jahr: unter 95 % des Budgets ok, bis 100 % knapp, darüber zu viel. */
+export function budgetState(forecast?: number, budget?: number): YearState {
+  if (forecast === undefined || !budget) return 'none';
+  return forecast < budget * 0.95 ? 'ok' : forecast <= budget ? 'tight' : 'over';
+}
+
+/** Statistik-Werte eines Tages zusammenführen: für heute zählt der höhere von Statistik (hinkt bis zu 1 h) und Live-Tageszähler. */
+export function pickDay(stat?: number, live?: number) {
+  return stat === undefined ? live : live === undefined ? stat : Math.max(stat, live);
+}
+
+export class FlatwhiteStromCard extends ExtraCard<StromConfig> {
+  private stats: Map<number, number>[] = [];
+  private days: StromDay[] = [];
+  private selected?: number;
+  private fetchedAt = 0;
+  private fetchedDay = 0;
+  private fetching = false;
+  private failed = false;
+  private n$: Record<string, HTMLElement> = {};
+  private segs: HTMLElement[] = [];
+  private legend: { row: HTMLElement; val: HTMLElement; pct: HTMLElement }[] = [];
+  private bars: { btn: HTMLButtonElement; stack: HTMLElement; lbl: HTMLElement }[] = [];
+  getCardSize() { return 7; }
+  setConfig(config: StromConfig) {
+    if (!config?.statistic) throw new Error('Bitte den Gesamtzähler (statistic) angeben.');
+    this.config = { days: 14, rest_name: 'Rest der Wohnung', ...config, parts: config.parts || [] };
+    this.fetchedAt = 0;
+    this.build();
+    this.update();
+  }
+  private color(i: number) { return i < this.config.parts.length ? (this.config.parts[i].color || STROM_COLORS[i % STROM_COLORS.length]) : 'var(--rest)'; }
+  private names() { return [...this.config.parts.map(p => p.name), this.config.rest_name || 'Rest']; }
+  private build() {
+    const card = this.frame('strom');
+    const n = this.n$ = {} as Record<string, HTMLElement>;
+    const head = el('header');
+    const glyph = el('div', 'badge'); glyph.append(icon(this.config.icon || 'mdi:lightning-bolt'));
+    const titles = el('div', 'titles');
+    titles.append(el('h2', 'title', this.config.title || 'Strom'));
+    n.status = el('p', 'status'); titles.append(n.status);
+    n.chip = el('span', 'chip');
+    head.append(glyph, titles, n.chip);
+
+    const scale = el('div', 'st-scale');
+    n.track = el('div', 'st-track');
+    this.segs = this.names().map((_, i) => { const s = el('span', 'st-seg'); setStyleProp(s, '--c', this.color(i)); n.track.append(s); return s; });
+    n.mark = el('i', 'st-mark');
+    scale.append(n.track, n.mark);
+
+    n.legend = el('div', 'st-legend');
+    this.legend = this.names().map((name, i) => {
+      const row = el('button', 'st-item') as HTMLButtonElement; row.type = 'button';
+      const part = this.config.parts[i];
+      const target = part ? (part.today || part.statistic) : (this.config.today || this.config.statistic);
+      row.addEventListener('click', () => moreInfo(this, target));
+      const dot = el('i', 'st-dot'); setStyleProp(dot, '--c', this.color(i));
+      const val = el('span', 'st-val'); const pct = el('span', 'st-pct');
+      row.append(dot, el('span', 'st-name', name), val, pct);
+      n.legend.append(row);
+      return { row, val, pct };
+    });
+
+    const wrap = el('div', 'st-days-wrap');
+    n.daysHead = el('div', 'st-sub');
+    n.days = el('div', 'st-days');
+    n.line = el('i', 'st-line');
+    wrap.append(n.days, n.line);
+
+    const year = el('button', 'st-year') as HTMLButtonElement; year.type = 'button';
+    year.addEventListener('click', () => { if (this.config.forecast) moreInfo(this, this.config.forecast); });
+    n.year = year;
+    const ytop = el('div', 'st-ytop');
+    n.yname = el('span', 'st-yname', 'Jahr'); n.yval = el('span', 'st-yval');
+    ytop.append(n.yname, n.yval);
+    const ytrack = el('div', 'st-ytrack');
+    n.yfore = el('span', 'st-yfore'); n.yused = el('span', 'st-yused'); n.ymark = el('i', 'st-ymark');
+    ytrack.append(n.yfore, n.yused, n.ymark);
+    n.ynote = el('p', 'st-ynote');
+    year.append(ytop, ytrack, n.ynote);
+    year.hidden = !this.config.forecast;
+
+    card.append(head, scale, n.legend, n.daysHead, wrap, year);
+    this.bars = [];
+  }
+  private async load() {
+    const h = this.data;
+    if (!h?.callWS || this.fetching) return;
+    this.fetching = true;
+    const count = this.config.days || 14;
+    const start = new Date(dayStart(Date.now())); start.setDate(start.getDate() - (count - 1));
+    const ids = [this.config.statistic, ...this.config.parts.map(p => p.statistic)];
+    try {
+      const res = await h.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(start.getTime() - 12 * 3600000).toISOString(), end_time: new Date().toISOString(), statistic_ids: ids, period: 'day', types: ['change'], units: { energy: 'kWh' } });
+      this.stats = ids.map(id => {
+        const m = new Map<number, number>();
+        for (const p of res?.[id] || []) {
+          const c = Number(p.change);
+          if (p.change === null || p.change === undefined || !Number.isFinite(c)) continue;
+          // nach der Tagesmitte einsortieren: HA schneidet Tage in seiner Zeitzone, der Browser kann in einer anderen sein
+          const d = dayStart((typeof p.start === 'number' ? p.start : Date.parse(p.start)) + 12 * 3600000);
+          m.set(d, (m.get(d) || 0) + c);
+        }
+        return m;
+      });
+      this.failed = false;
+    } catch { this.failed = true; }
+    this.fetchedAt = Date.now();
+    this.fetchedDay = dayStart(this.fetchedAt);
+    this.fetching = false;
+    this.update();
+  }
+  private compose(): StromDay[] {
+    const count = this.config.days || 14;
+    const today = dayStart(Date.now());
+    const out: StromDay[] = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(today); d.setDate(d.getDate() - i);
+      const day = d.getTime();
+      const live = (id?: string) => (i === 0 ? this.n(id) : undefined);
+      const total = pickDay(this.stats[0]?.get(day), live(this.config.today));
+      const parts = this.config.parts.map((p, k) => pickDay(this.stats[k + 1]?.get(day), live(p.today)));
+      out.push({ day, ...splitDay(total, parts), missing: total === undefined && parts.every(v => v === undefined) });
+    }
+    return out;
+  }
+  private label(day: number) {
+    const today = dayStart(Date.now());
+    const y = new Date(today); y.setDate(y.getDate() - 1);
+    if (day === today) return 'Heute';
+    if (day === y.getTime()) return 'Gestern';
+    return new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).format(day).replace('.', '');
+  }
+  update() {
+    const n = this.n$;
+    if (!n.status) return;
+    const now = Date.now();
+    if (!this.fetching && (!this.fetchedAt || now - this.fetchedAt > STROM_REFRESH_MS || dayStart(now) !== this.fetchedDay)) void this.load();
+    this.days = this.compose();
+    const have = this.days.filter(d => !d.missing);
+    const budgetDay = this.n(this.config.budget_day);
+    const today = dayStart(now);
+    if (this.selected === undefined || !this.days.some(d => d.day === this.selected)) this.selected = today;
+    const sel = this.days.find(d => d.day === this.selected)!;
+    const isToday = sel.day === today;
+
+    // Kopf: gewählter Tag gegen das heutige Budget
+    if (!have.length) setText(n.status, this.failed ? 'Die Strom-Statistik ist gerade nicht erreichbar.' : 'Zähler wird gelesen…');
+    else setText(n.status, `${this.label(sel.day)}${isToday ? ' bisher' : ''}: ${kwhShort(sel.total)}${budgetDay !== undefined ? ` · erlaubt ${kwhShort(budgetDay)}` : ''}`);
+    const diff = budgetDay !== undefined && !sel.missing ? sel.total - budgetDay : undefined;
+    n.chip.hidden = diff === undefined;
+    if (diff !== undefined) {
+      setText(n.chip, diff > 0 ? `+${kwhShort(diff)}` : isToday ? `noch ${kwhShort(-diff)}` : 'im Budget');
+      n.chip.classList.toggle('hot', diff > 0);
+      n.chip.classList.toggle('ok', diff <= 0);
+    }
+    this.card?.setAttribute('data-state', diff === undefined ? 'none' : diff > 0 ? 'over' : 'ok');
+
+    // Skala des gewählten Tages
+    const values = [...sel.parts, sel.rest];
+    const scaleMax = Math.max(sel.total, budgetDay ?? 0, 0.001);
+    values.forEach((v, i) => { setStyleProp(this.segs[i], 'flex-basis', `${(v / scaleMax) * 100}%`); this.segs[i].hidden = v <= 0; setAttr(this.segs[i], 'title', `${this.names()[i]}: ${kwhShort(v)}`); });
+    n.mark.hidden = budgetDay === undefined;
+    if (budgetDay !== undefined) setStyleProp(n.mark, '--x', `${Math.min(100, (budgetDay / scaleMax) * 100)}%`);
+    const order = values.map((v, i) => i).sort((a, b) => values[b] - values[a]);
+    order.forEach((i, pos) => {
+      const r = this.legend[i];
+      r.row.style.order = String(pos);
+      setText(r.val, kwhShort(values[i]));
+      setText(r.pct, sel.total > 0 ? `${Math.round((values[i] / sel.total) * 100)} %` : '');
+    });
+
+    // Tages-Skala der letzten Tage
+    const count = this.days.length;
+    setStyleProp(n.days, '--n', String(count));
+    if (this.bars.length !== count) {
+      this.bars = this.days.map(() => {
+        const btn = el('button', 'st-day') as HTMLButtonElement; btn.type = 'button';
+        const col = el('div', 'st-col'); const stack = el('div', 'st-stack');
+        this.names().forEach((_, i) => { const s = el('span'); setStyleProp(s, '--c', this.color(i)); stack.append(s); });
+        col.append(stack);
+        const lbl = el('span', 'st-lbl');
+        btn.append(col, lbl);
+        n.days.append(btn);
+        return { btn, stack, lbl };
+      });
+      this.bars.forEach((b, k) => b.btn.addEventListener('click', () => { this.selected = this.days[k]?.day; this.update(); }));
+    }
+    const maxV = Math.max(budgetDay ?? 0, ...this.days.map(d => d.total), 0.001);
+    const avg = have.length ? have.reduce((s, d) => s + d.total, 0) / have.length : 0;
+    setText(n.daysHead, have.length ? `Letzte ${count} Tage · Ø ${kwhShort(avg)} pro Tag` : `Letzte ${count} Tage`);
+    this.days.forEach((d, k) => {
+      const b = this.bars[k];
+      setStyleProp(b.stack, '--h', `${d.missing ? 0 : Math.max(2, (d.total / maxV) * 100)}%`);
+      [...d.parts, d.rest].forEach((v, i) => setStyleProp(b.stack.children[i] as HTMLElement, '--v', String(v)));
+      b.btn.classList.toggle('sel', d.day === this.selected);
+      b.btn.classList.toggle('over', budgetDay !== undefined && d.total > budgetDay);
+      b.btn.disabled = d.missing;
+      setText(b.lbl, new Intl.DateTimeFormat('de-DE', { weekday: 'short' }).format(d.day).replace('.', '').slice(0, 2));
+      const text = `${this.label(d.day)}: ${d.missing ? 'keine Messwerte' : kwhShort(d.total)}`;
+      setAttr(b.btn, 'title', text); setAttr(b.btn, 'aria-label', text); setAttr(b.btn, 'aria-pressed', String(d.day === this.selected));
+    });
+    n.line.hidden = budgetDay === undefined;
+    if (budgetDay !== undefined) setStyleProp(n.line, '--y', String(budgetDay / maxV));
+
+    // Jahr
+    if (this.config.forecast) {
+      const f = this.n(this.config.forecast), u = this.n(this.config.used), b = this.n(this.config.budget);
+      const st = budgetState(f, b);
+      n.year.dataset.s = st;
+      setText(n.yname, 'Jahr');
+      setText(n.yval, f === undefined ? '—' : `Prognose ${kwhWhole(f)}${b ? ` / ${kwhWhole(b)}` : ''}`);
+      const top = Math.max(f ?? 0, b ?? 0, u ?? 0, 0.001) * 1.04;
+      setStyleProp(n.yfore, '--f', `${((f ?? 0) / top) * 100}%`);
+      setStyleProp(n.yused, '--u', `${((u ?? 0) / top) * 100}%`);
+      n.yused.hidden = u === undefined;
+      n.ymark.hidden = !b;
+      if (b) setStyleProp(n.ymark, '--b', `${(b / top) * 100}%`);
+      const verdict = f === undefined || !b ? '' : f > b ? `≈ ${kwhWhole(f - b)} über dem Budget.` : `≈ ${kwhWhole(b - f)} Luft bis zum Budget.`;
+      setText(n.ynote, u !== undefined
+        ? `Bisher ${kwhWhole(u)} im Abrechnungsjahr. ${verdict}`
+        : `Hochrechnung aus deinem Verbrauch der letzten Wochen (saisonbereinigt). ${verdict}`);
+    }
   }
 }

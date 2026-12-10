@@ -1,4 +1,4 @@
-import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteControlsCard,FlatwhiteEmbedCard,FlatwhiteSpotifyCard,FlatwhiteBalanceCard} from './extras';
+import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteControlsCard,FlatwhiteEmbedCard,FlatwhiteSpotifyCard,FlatwhiteBalanceCard,FlatwhiteStromCard} from './extras';
 import {FlatwhiteCoffeeCard} from './coffee';
 import {FlatwhiteHomeCard} from './home';
 import {FlatwhiteTeslaCard} from './tesla';
@@ -19,6 +19,7 @@ if(!customElements.get('flatwhite-door-card'))customElements.define('flatwhite-d
 if(!customElements.get('flatwhite-appliances-card'))customElements.define('flatwhite-appliances-card',FlatwhiteAppliancesCard);
 if(!customElements.get('flatwhite-controls-card'))customElements.define('flatwhite-controls-card',FlatwhiteControlsCard);
 if(!customElements.get('flatwhite-balance-card'))customElements.define('flatwhite-balance-card',FlatwhiteBalanceCard);
+if(!customElements.get('flatwhite-strom-card'))customElements.define('flatwhite-strom-card',FlatwhiteStromCard);
 if(!customElements.get('flatwhite-embed-card'))customElements.define('flatwhite-embed-card',FlatwhiteEmbedCard);
 if(!customElements.get('flatwhite-spotify-card'))customElements.define('flatwhite-spotify-card',FlatwhiteSpotifyCard);
 if(!customElements.get('flatwhite-tv-card'))customElements.define('flatwhite-tv-card',FlatwhiteTvCard);
@@ -37,6 +38,7 @@ if(!registry.some((c:any)=>c.type==='flatwhite-tv-card'))registry.push({type:'fl
 if(!registry.some((c:any)=>c.type==='flatwhite-dishwasher-card'))registry.push({type:'flatwhite-dishwasher-card',name:'Spülmaschine',description:'Fortschritt, Endzeit, Programme, Optionen, Start und Stopp für Home-Connect-Spülmaschinen.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-printer-card'))registry.push({type:'flatwhite-printer-card',name:'3D-Drucker',description:'Fortschritt, Kamera, Temperaturen und AMS-Filament für Bambu-Lab-Drucker.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-network-card'))registry.push({type:'flatwhite-network-card',name:'Netzwerk',description:'Internetstatus, Speedtest, Werbeblocker und Tailscale-Geräte.',preview:false});
+if(!registry.some((c:any)=>c.type==='flatwhite-strom-card'))registry.push({type:'flatwhite-strom-card',name:'Strom-Skala',description:'Wohin dein Strom jeden Tag geht – nach Verbrauchern aufgeteilt, mit Tagesbudget und Jahresprognose.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-energy-card'))registry.push({type:'flatwhite-energy-card',name:'Strom',description:'Der letzte Tag deines Zählers, Stunde für Stunde nach Tarif, dazu Woche und Monat.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-camera-card'))registry.push({type:'flatwhite-camera-card',name:'Kamera',description:'Ruhiges Livebild; bei Tapo-Kameras auch Privatmodus, Schwenken / Neigen, gespeicherte Positionen und Erkennung.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-weather-card'))registry.push({type:'flatwhite-weather-card',name:'Wetter',description:'Jetzt, die nächsten Stunden und die Woche als Temperaturbalken.',preview:false});

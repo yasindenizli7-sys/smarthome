@@ -249,3 +249,47 @@ button.bal-cv:active { transform: scale(.97); }
 .sp-volume input:disabled { opacity: .4; cursor: default; }
 .sp-more { align-self: center; margin-top: 2px; }
 .sp-section { margin: 4px 2px -4px; font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+
+/* Strom-Skala */
+.strom { --rest: color-mix(in srgb, var(--muted) 55%, transparent); --s-warn: #ff9f0a; --s-bad: #ff453a; gap: 14px; }
+.strom.dark { --s-warn: #ffb340; --s-bad: #ff6961; }
+.strom .badge ha-icon { color: #f2b233; }
+.strom[data-state="over"] .badge { background: color-mix(in srgb, var(--hot) 20%, var(--well)); }
+.strom[data-state="over"] .badge ha-icon { color: var(--hot); }
+.strom .chip.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, var(--well)); }
+.st-scale { position: relative; padding: 4px 0; }
+.st-track { display: flex; gap: 2px; height: 24px; border-radius: 12px; overflow: hidden; background: var(--well); }
+.st-seg { flex: 0 0 0; height: 100%; min-width: 0; background: var(--c); transition: flex-basis .45s ease; }
+.st-mark { position: absolute; top: 0; bottom: 0; left: var(--x); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--fg); box-shadow: 0 0 0 2px var(--raised); }
+.st-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 22px; }
+.st-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; background: none; font-size: 13px; text-align: left; }
+.st-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--c); }
+.st-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.st-val { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-pct { width: 42px; flex: none; white-space: nowrap; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.st-sub { margin-top: 4px; font-size: 12px; font-weight: 650; color: var(--muted); letter-spacing: .01em; }
+.st-days-wrap { position: relative; height: 126px; }
+.st-days { display: grid; grid-template-columns: repeat(var(--n, 14), minmax(0, 1fr)); gap: 4px; height: 100%; }
+.st-day { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; background: none; border-radius: 8px; }
+.st-col { flex: 1; display: flex; align-items: flex-end; min-height: 0; }
+.st-stack { width: 100%; height: var(--h, 0%); display: flex; flex-direction: column-reverse; gap: 1px; border-radius: 6px; overflow: hidden; opacity: .5; transition: height .45s ease, opacity .2s ease; }
+.st-stack span { flex: var(--v, 0) 1 0; min-height: 0; background: var(--c); }
+.st-day.sel .st-stack { opacity: 1; }
+@media (hover: hover) { .st-day:hover:not(:disabled) .st-stack { opacity: .85; } }
+.st-day.over .st-lbl { color: var(--hot); }
+.st-lbl { height: 13px; line-height: 13px; font-size: 10px; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; }
+.st-day.sel .st-lbl { color: var(--fg); font-weight: 700; }
+.st-line { position: absolute; left: -2px; right: -2px; bottom: calc(17px + (100% - 17px) * var(--y, 0)); border-top: 1.5px dashed color-mix(in srgb, var(--fg) 50%, transparent); pointer-events: none; }
+.st-year { --yc: var(--muted); display: flex; flex-direction: column; gap: 9px; width: 100%; padding: 14px 16px; border-radius: 20px; background: var(--well); text-align: left; }
+.st-year[data-s="ok"] { --yc: var(--ok); }
+.st-year[data-s="tight"] { --yc: var(--s-warn); }
+.st-year[data-s="over"] { --yc: var(--s-bad); }
+.st-ytop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.st-yname { font-size: 14px; font-weight: 650; }
+.st-yval { font-size: 13px; font-weight: 650; color: var(--yc); font-variant-numeric: tabular-nums; }
+.st-ytrack { position: relative; height: 10px; border-radius: 5px; background: var(--raised); }
+.st-yfore, .st-yused { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 5px; transition: width .45s ease; }
+.st-yfore { width: var(--f, 0%); background: color-mix(in srgb, var(--yc) 38%, transparent); }
+.st-yused { width: var(--u, 0%); background: var(--yc); }
+.st-ymark { position: absolute; top: -4px; bottom: -4px; left: var(--b, 0); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--fg); }
+.st-ynote { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }

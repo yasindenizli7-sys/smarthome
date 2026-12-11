@@ -1,5 +1,6 @@
 import {describe,expect,test} from 'bun:test';
-import {climateStatus,heatingNow,hvacMode,roomTemperature,stepTarget,tileMode} from '../src/climate';
+import {climateStatus,heatingNow,hvacMode,roomTemperature,stepTarget,tileMode,valveText} from '../src/climate';
+import {valveIssue} from '../src/types';
 import {boilerHeating} from '../src/extras';
 import {discover} from '../src/discover';
 import type {Entity,Hass} from '../src/types';
@@ -73,5 +74,21 @@ describe('climate discovery', () => {
     expect(boilerHeating(1.5,'on')).toBe(false);
     expect(boilerHeating(undefined,'on')).toBe(true);
     expect(boilerHeating(undefined,undefined)).toBe(false);
+  });
+});
+
+describe('Ventil ohne Wert', () => {
+  const ent = (state: string, attributes: Record<string, unknown> = {}) => ({ entity_id: 'sensor.v', state, attributes } as unknown as Entity);
+  test('Homematic-IP-Warnsymbol heißt anlernen, sonst meldet es sich nicht', () => {
+    expect(valveIssue(ent('unknown', { icon: 'mdi:alert' }))).toBe('Ventil anlernen');
+    expect(valveIssue(ent('unavailable'))).toBe('Ventil meldet sich nicht');
+    expect(valveIssue(ent('37', { icon: 'mdi:radiator' }))).toBeUndefined();
+    expect(valveIssue(ent('0'))).toBeUndefined();
+    expect(valveIssue(undefined)).toBeUndefined();
+  });
+  test('die Kachel zeigt die Störung statt nichts', () => {
+    const hass = { states: { 'climate.k': ent('auto'), 'sensor.v': ent('unknown', { icon: 'mdi:alert' }), 'sensor.w': ent('38') }, callService: async () => undefined } as unknown as Hass;
+    expect(valveText(hass, { entity: 'climate.k', name: 'Küche', room: 'kuche', valve: 'sensor.v' })).toBe(' · ⚠ Ventil anlernen');
+    expect(valveText(hass, { entity: 'climate.k', name: 'Wohnzimmer', room: 'wz', valve: 'sensor.w' })).toBe(' · Ventil 38 %');
   });
 });

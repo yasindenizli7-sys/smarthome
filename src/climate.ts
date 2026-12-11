@@ -1,4 +1,4 @@
-import {el,button,moreInfo,connected,setText,type Hass,type Entity} from './types';
+import {el,button,moreInfo,connected,setText,valveIssue,type Hass,type Entity} from './types';
 
 /** An air conditioner or heat pump (`climate.*`) and the room it is in. */
 export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;/** Läuft die Heizung gerade: binary_sensor (an/aus) oder Leistungssensor in W (über 20 W = heizt). Für Geräte ohne hvac_action, z. B. die Fußbodenheizung. */heating?:string;}
@@ -207,7 +207,8 @@ export class ClimateSection {
         this.stepper(config, 'target_temp_high', 'Kühlziel', 'Kühlen auf'),
       ];
       card.append(top, label);
-      if (room) card.append(el('div', 'climate-room', room));
+      /* Der Raum steht nur da, wenn die Heizung anders heißt (z. B. „Fußbodenheizung“ im Bad), sonst stünde „Küche“ zweimal. */
+      if (room && room.trim().toLowerCase() !== (config.name || '').trim().toLowerCase()) card.append(el('div', 'climate-room', room));
       card.append(now, modes, ...targets.map(target => target.element));
       grid.append(card);
       this.tiles.push({config, element: card, toggle, state, now, nowText, heat, modes: modeButtons, targets});
@@ -277,4 +278,4 @@ export function roomTemperature(hass:Hass|undefined,room:string,sensors:Record<s
 }
 
 /** "· Ventil 34 %" (Mittelwert, wenn mehrere Ventile), "· 48 % Luftf." */
-export function valveText(hass:Hass,c:Climate){const ids=Array.isArray(c.valve)?c.valve:c.valve?[c.valve]:[];const vals=ids.map(id=>num(hass.states[id]?.state)).filter((v):v is number=>v!==undefined);let out='';if(vals.length)out+=` · Ventil ${Math.round(vals.reduce((a,b)=>a+b,0)/vals.length)} %`;const h=c.humidity?num(hass.states[c.humidity]?.state):num(hass.states[c.entity]?.attributes.current_humidity);if(h!==undefined)out+=` · ${Math.round(h)} % Luftf.`;return out;}
+export function valveText(hass:Hass,c:Climate){const ids=Array.isArray(c.valve)?c.valve:c.valve?[c.valve]:[];const vals=ids.map(id=>num(hass.states[id]?.state)).filter((v):v is number=>v!==undefined);let out='';if(vals.length)out+=` · Ventil ${Math.round(vals.reduce((a,b)=>a+b,0)/vals.length)} %`;else{const issue=ids.map(id=>valveIssue(hass.states[id])).find(Boolean);if(issue)out+=` · ⚠ ${issue}`;}const h=c.humidity?num(hass.states[c.humidity]?.state):num(hass.states[c.entity]?.attributes.current_humidity);if(h!==undefined)out+=` · ${Math.round(h)} % Luftf.`;return out;}

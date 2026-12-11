@@ -195,6 +195,7 @@ header { display: flex; align-items: center; gap: 13px; }
 .bal-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 55%, transparent), var(--c)); transition: width .6s ease; }
 .bal-valve { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bal-valve.on { color: var(--hot); }
+.bal-valve.fault { color: var(--s-warn, #ff9f0a); white-space: normal; }
 .bal-curve { display: flex; flex-direction: column; gap: 8px; }
 .bal-curve-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 0 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
 .bal-curve-title { color: var(--fg); font-size: 13px; }

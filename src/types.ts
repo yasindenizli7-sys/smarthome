@@ -6,6 +6,8 @@ export function button(label:string, glyph:string, action:()=>void, cls='icon-bu
 export function moreInfo(target:HTMLElement, id:string) {if(id)target.dispatchEvent(new CustomEvent('hass-more-info',{detail:{entityId:id},bubbles:true,composed:true}));}
 export function readable(value?:string) {return !value||value==='unknown'||value==='unavailable'?'Nicht verfügbar':value.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());}
 export function connected(hass?:Hass) {return !!hass && hass.connection?.connected!==false;}
+/** Ventilsensor ohne Wert, obwohl es ihn gibt: „anlernen“, wenn das Thermostat selbst eine Störung meldet (Homematic IP zeigt dann ein Warnsymbol, solange die Adaptierungsfahrt fehlt), sonst „meldet sich nicht“. */
+export function valveIssue(e?:Entity):string|undefined{if(!e)return undefined;const v=e.state;if(v!=='unknown'&&v!=='unavailable'&&v!==''&&v!==undefined&&Number.isFinite(Number(v)))return undefined;return e.attributes?.icon==='mdi:alert'?'Ventil anlernen':'Ventil meldet sich nicht';}
 export function emitError(target:HTMLElement, message:string) {target.dispatchEvent(new CustomEvent('hass-notification',{detail:{message},bubbles:true,composed:true}));}
 export function loadPrefs(key:string):Record<string,string> {try{return JSON.parse(localStorage.getItem(key)||'{}')}catch{return {}}}
 export function savePrefs(key:string,prefs:Record<string,string>) {try{localStorage.setItem(key,JSON.stringify(prefs))}catch{}}

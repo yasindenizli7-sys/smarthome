@@ -136,6 +136,7 @@ button.tm:active { transform: scale(.97); }
 flatwhite-coffee-card, .media-card { min-height: 380px; }
 /* Overview composition: weather wide beside the rooms; listening, coffee and TV; lights; dishwasher, car, vacuum. */
 .bento > flatwhite-weather-card { order: 1; grid-column: span 8; }
+.bento > flatwhite-weather-card.full { grid-column: 1 / -1; }
 .bento > .rooms-card { order: 2; }
 .bento > .media-card { order: 3; } .bento > flatwhite-coffee-card { order: 4; } .bento > flatwhite-tv-card { order: 5; }
 .bento > .lights-section { order: 6; }

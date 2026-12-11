@@ -1,4 +1,4 @@
-import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, setStyleProp, type Hass, type Entity } from './types';
+import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, setStyleProp, valveIssue, type Hass, type Entity } from './types';
 import css from './extras.css' with { type: 'text' };
 import { glass } from './material';
 
@@ -1076,6 +1076,7 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     const out = outside ? num(outside.entity_id.startsWith('weather.') ? outside.attributes.temperature : outside.state) : undefined;
     if (this.chip) setText(this.chip, out === undefined ? 'draußen —' : `draußen ${deg(out)}`);
     const verdicts: { name: string; v: Verdict; valve?: number }[] = [];
+    const faults: string[] = [];
     /* Therme im Zeitprogramm aus: Räume kühlen ab, „zu warm“ oder „zu kalt“ sagt dann nichts über den Abgleich */
     const paused = !!this.config.schedule && this.e(this.config.schedule)?.state === 'off';
     for (const r of this.rows) {
@@ -1093,10 +1094,13 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
       if (r.valve) {
         if (r.room.heater) setText(r.valve, heaterOn ? 'Fußbodenheizung an' : 'Fußbodenheizung aus');
         else {
-          setText(r.valve, valve === undefined ? 'Ventil —' : `Ventil ${Math.round(valve)} %`);
+          const issue = valve === undefined ? valveIssue(this.e(r.room.valve)) : undefined;
+          if (issue) faults.push(r.room.name);
+          setText(r.valve, issue ? `⚠ ${issue}` : valve === undefined ? 'Ventil —' : `Ventil ${Math.round(valve)} %`);
           if (r.fill) r.fill.style.width = `${Math.max(0, Math.min(100, valve ?? 0))}%`;
         }
         r.valve.classList.toggle('on', r.room.heater ? heaterOn : false);
+        r.valve.classList.toggle('fault', !r.room.heater && valve === undefined && !!valveIssue(this.e(r.room.valve)));
       }
     }
     const cold = verdicts.filter(x => x.v === 'cold');
@@ -1120,6 +1124,7 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     else tip = 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.';
     if (cold.length && atMax.length < cold.length && this.config.curve?.level && !cold.some(x => preset(x.name))) tip += ' Steht sie schon auf N: Niveau an der Therme +1.';
     if (!paused && out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
+    if (faults.length) tip = `${names(faults.map(name => ({ name })))}: Thermostat meldet keine Ventilstellung. Am Heizkörper aufs Display schauen; steht dort ein F-Fehler oder „AD“, den Kopf kurz abnehmen, wieder aufsetzen und die Anlernfahrt abwarten (bzw. die Taste drücken). ${tip}`;
     setText(this.hint!, tip);
     if (this.curve) {
       const cv = this.config.curve!;

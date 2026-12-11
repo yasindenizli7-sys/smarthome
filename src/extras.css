@@ -79,7 +79,7 @@ header { display: flex; align-items: center; gap: 13px; }
 .open { flex: none; }
 .open.armed { background: var(--hot); color: #fff; }
 .open.done { background: var(--ok); color: #fff; }
-@container (max-width: 380px) { .door { flex-wrap: wrap; } .open { width: 100%; } }
+@container (max-width: 470px) { .door { flex-wrap: wrap; } .open { width: 100%; } }
 
 /* Geräte */
 .app-list { display: flex; flex-direction: column; gap: 10px; }

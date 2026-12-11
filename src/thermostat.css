@@ -1,0 +1,165 @@
+/* ---------- Raum-Regler: ganz oben auf jeder Raumseite ---------- */
+.bento > .thermo-section { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 20px; }
+.bento.room-page > .thermo-section { order: -10; }
+.thermo {
+  border-radius: 34px; padding: 26px 34px 26px 26px; min-width: 0;
+  display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); align-items: center; gap: 36px;
+}
+.thermo-dial { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1; justify-self: center; touch-action: none; border-radius: 50%; container-type: inline-size; -webkit-user-select: none; user-select: none; }
+.thermo-dial:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+.thermo-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; cursor: grab; }
+.thermo.dragging .thermo-ring { cursor: grabbing; }
+.thermo.off .thermo-ring, .thermo.unavailable .thermo-ring { cursor: default; }
+.thermo-track { fill: none; stroke: var(--track); stroke-width: 9; stroke-linecap: round; }
+.thermo-fill { fill: none; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--glow)); }
+.thermo-ring .g0 { stop-color: color-mix(in srgb, var(--active) 45%, transparent); }
+.thermo-ring .g1 { stop-color: var(--active); }
+.thermo.heating .thermo-ring .g0 { stop-color: #ffd29a; }
+.thermo.heating .thermo-ring .g1 { stop-color: #ff7a3d; }
+.thermo.heating .thermo-fill { filter: drop-shadow(0 0 7px rgba(255, 122, 61, .55)); }
+.thermo-ticks line { stroke: var(--muted); stroke-width: .8; opacity: .4; stroke-linecap: round; }
+.thermo-ticks line.major { stroke-width: 1.2; opacity: .85; }
+.thermo-now-dot { fill: var(--fg); stroke: rgba(0, 0, 0, .55); stroke-width: 1.6; }
+.knob-halo { fill: rgba(255, 255, 255, .16); }
+.knob-face { fill: #fff; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.thermo.dragging .knob-halo { fill: rgba(255, 255, 255, .26); }
+.thermo-center { position: absolute; inset: 20% 16% 27%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
+.thermo-mode { font-size: 11px; font-weight: 650; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.thermo.heating .thermo-mode { color: #ff9a5c; }
+.thermo-target { font-size: 25cqi; font-weight: 250; letter-spacing: -.055em; line-height: 1; margin: 5px 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.thermo.off .thermo-target { font-size: 17cqi; color: var(--muted); }
+.thermo-reading { font-size: 13.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.thermo-step {
+  position: absolute; top: 86%; width: 46px; height: 46px; translate: -50% -50%; border-radius: 50%; border: 0;
+  display: grid; place-items: center; color: var(--fg); background: var(--well); box-shadow: inset 0 1px 0 var(--rim-soft), inset 0 0 0 1px var(--rim-low);
+}
+.thermo-step.down { left: 33%; }
+.thermo-step.up { left: 67%; }
+.thermo-step:active:not(:disabled) { scale: .92; }
+@media (hover: hover) { .thermo-step:hover:not(:disabled) { background: var(--well-hover); } }
+
+.thermo-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; max-width: 640px; }
+.thermo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.thermo-titles { min-width: 0; }
+.thermo-titles h2 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -.022em; }
+.thermo-status { margin-top: 6px; font-size: 15px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.thermo-status.on { color: #ff9a5c; }
+.thermo-status.on::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; animation: climate-heat-pulse 1.6s ease-in-out infinite; }
+.thermo-info { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; color: var(--muted); background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.thermo-info ha-icon { --mdc-icon-size: 20px; }
+@media (hover: hover) { .thermo-info:hover { color: var(--fg); background: var(--well-hover); } }
+.thermo-facts { display: flex; flex-wrap: wrap; gap: 10px; }
+.thermo-facts:not(:has(> :not([hidden]))) { display: none; }
+.thermo-fact { flex: 1 1 100px; display: grid; gap: 4px; padding: 12px 15px; border-radius: 18px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); min-width: 0; }
+.thermo-fact-k { font-size: 10.5px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.thermo-fact-v { font-size: 22px; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.thermo-fact.fault .thermo-fact-v { color: var(--warn, #e0533d); }
+.thermo-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.thermo-modes { flex: 1 1 170px; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.thermo-mode-btn { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+.thermo-mode-btn.selected { background: var(--active); color: var(--active-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 6px 16px -8px var(--glow); }
+@media (hover: hover) { .thermo-mode-btn:hover:not(:disabled):not(.selected) { background: var(--well-hover); color: var(--fg); } }
+.thermo-boost { flex: none; height: 48px; padding: 0 15px 0 13px; border-radius: 999px; border: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; color: var(--fg); background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); white-space: nowrap; }
+.thermo-boost ha-icon { --mdc-icon-size: 18px; color: #ff9a5c; }
+.thermo-boost.selected, .thermo-boost.selected:disabled { opacity: 1; color: #ff9a5c; box-shadow: inset 0 0 0 1px rgba(255, 154, 92, .5), 0 0 22px -8px rgba(255, 138, 91, .7); }
+@media (hover: hover) { .thermo-boost:hover:not(:disabled) { background: var(--well-hover); } }
+.thermo-hint { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: -8px; }
+.thermo-note { font-size: 13px; line-height: 1.45; padding: 12px 14px; border-radius: 16px; background: rgba(255, 120, 90, .12); color: var(--warn, #c2412d); box-shadow: inset 0 0 0 1px rgba(255, 120, 90, .26); }
+.thermo.left-out { opacity: .5; }
+
+/* Schmal: Titel oben, Ring in der Mitte, darunter Betriebsart und Werte – eine Spalte. */
+@container (max-width: 680px) {
+  .thermo { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 20px; gap: 16px; border-radius: 30px; }
+  .thermo-side { display: contents; }
+  .thermo-head { order: -1; }
+  .thermo-dial { max-width: 280px; margin: -4px auto 0; }
+  .thermo-controls { order: 1; }
+  .thermo-facts { order: 2; }
+  .thermo-hint { order: 3; margin-top: -4px; }
+  .thermo-note { order: 4; }
+  .thermo-titles h2 { font-size: 21px; }
+}
+
+/* ---------- Raumklima in der Übersicht: ruhige Kacheln, antippen öffnet den Raum ---------- */
+.bento > .klima-section { grid-column: 1 / -1; order: 7; }
+.klima-summary { font-size: 14px; font-weight: 600; color: var(--muted); }
+.klima-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.klima-tile { border-radius: 28px; padding: 16px 16px 18px; min-height: 156px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; color: var(--fg); gap: 1px; min-width: 0; }
+.klima-tile:active { scale: .98; }
+.klima-top { display: flex; width: 100%; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.klima-icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--well); box-shadow: inset 0 1px 0 var(--rim-soft), inset 0 0 0 1px var(--rim-low); }
+.klima-icon ha-icon { --mdc-icon-size: 22px; }
+.klima-badge { font-size: 10.5px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; color: #1a0d06; background: linear-gradient(180deg, #ffc3a2, #ff8a5b); box-shadow: 0 0 18px -6px rgba(255, 138, 91, .8); }
+.klima-name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.klima-temp { font-size: 36px; font-weight: 280; letter-spacing: -.045em; line-height: 1.08; font-variant-numeric: tabular-nums; margin-top: auto; padding-top: 6px; }
+.klima-detail { font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.klima-tile.heating .klima-icon { background: linear-gradient(180deg, #ffc3a2, #ff8a5b); color: #1a0d06; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 26px -4px rgba(255, 138, 91, .7); }
+.klima-tile.heating { background: linear-gradient(160deg, rgba(255, 138, 91, .2) 0%, rgba(255, 138, 91, .04) 55%, transparent 100%), var(--glass-strong); }
+.klima-tile.fault .klima-detail { color: var(--warn, #c2412d); }
+.klima-tile.off .klima-temp { color: var(--muted); }
+.klima-tile.left-out { opacity: .5; }
+
+/* ---------- Kategorien unter der Begrüßung ---------- */
+.telemetry { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 20px; max-width: 1040px; }
+.cat {
+  --tone: #ff9f43; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 16px 12px 12px; border-radius: 22px; border: 0; text-align: left; color: var(--fg);
+  background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--rim-soft), inset 0 0 0 1px var(--rim-low), 0 14px 30px -20px var(--drop, rgba(0, 0, 0, .4));
+}
+.cat:active { scale: .97; }
+@media (hover: hover) { .cat:hover { background: var(--glass-strong); } }
+.cat-icon { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, transparent); }
+.cat-icon ha-icon { --mdc-icon-size: 21px; }
+.cat-text { display: grid; min-width: 0; gap: 1px; }
+.cat-k { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.cat-v { font-size: 19px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.cat-sub { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat.live .cat-k::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: #30d158; vertical-align: 1px; animation: tm-pulse 2s ease-in-out infinite; }
+.cat.tone-climate { --tone: #ffb340; }
+.cat.tone-hot { --tone: #ff8a5b; }
+.cat.tone-power { --tone: #ffd60a; }
+.cat.tone-water { --tone: #5ac8fa; }
+.cat.tone-calendar { --tone: #ff6961; }
+.cat.tone-sky { --tone: #8fd3ff; }
+@media (prefers-reduced-motion: reduce) { .cat.live .cat-k::after, .thermo-status.on::before { animation: none; } }
+@container (max-width: 680px) {
+  .telemetry { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 16px -14px 0; padding: 2px 14px 6px; scroll-snap-type: x proximity; }
+  .cat { flex: 0 0 auto; min-width: 158px; max-width: 220px; scroll-snap-align: start; }
+}
+
+/* Handy: die Leiste oben nimmt nur ihren Platz; die Seite beginnt direkt darunter. */
+@media (max-width: 760px) {
+  .home { grid-template-rows: auto minmax(0, 1fr); align-content: start; }
+  .klima-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .klima-tile { min-height: 148px; padding: 14px 14px 16px; border-radius: 26px; }
+  .klima-temp { font-size: 32px; }
+}
+
+/* ---------- Onyx ---------- */
+:host([data-finish="onyx"]) .thermo-ticks line { stroke: var(--gold); opacity: .28; }
+:host([data-finish="onyx"]) .thermo-ticks line.major { opacity: .7; }
+:host([data-finish="onyx"]) .thermo-now-dot { fill: var(--ion); stroke: #050608; filter: drop-shadow(0 0 4px rgba(102, 217, 255, .9)); }
+:host([data-finish="onyx"]) .knob-face { fill: #f8ecd2; }
+:host([data-finish="onyx"]) .knob-halo { fill: rgba(231, 200, 139, .18); }
+:host([data-finish="onyx"]) .thermo-target, :host([data-finish="onyx"]) .klima-temp, :host([data-finish="onyx"]) .thermo-fact-v {
+  font-weight: 200; background: linear-gradient(180deg, #ffffff 10%, #e6d3a6 120%); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+:host([data-finish="onyx"]) .klima-temp, :host([data-finish="onyx"]) .thermo-fact-v { font-weight: 250; }
+:host([data-finish="onyx"]) .thermo-mode, :host([data-finish="onyx"]) .thermo-fact-k, :host([data-finish="onyx"]) .cat-k { color: var(--engrave); }
+:host([data-finish="onyx"]) .thermo.heating .thermo-mode { color: #ffb48c; text-shadow: 0 0 12px rgba(255, 138, 91, .55); }
+:host([data-finish="onyx"]) .thermo-dial::before { content: ''; position: absolute; inset: 15%; border-radius: 50%; background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .05), rgba(0, 0, 0, .25) 70%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(231, 200, 139, .12), 0 20px 40px -20px rgba(0, 0, 0, .9); pointer-events: none; }
+:host([data-finish="onyx"]) .thermo.heating .thermo-dial::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 138, 91, .2), 0 0 60px -20px rgba(255, 122, 61, .45); }
+:host([data-finish="onyx"]) .thermo-modes { background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 2px 6px rgba(0, 0, 0, .35); }
+:host([data-finish="onyx"]) .thermo-mode-btn.selected { background: linear-gradient(180deg, #f3dcab, #d8b46f); color: #17120a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 22px -6px rgba(231, 200, 139, .55); }
+:host([data-finish="onyx"]) .thermo-fact { background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+:host([data-finish="onyx"]) .klima-tile.heating { background: linear-gradient(160deg, rgba(255, 138, 91, .16) 0%, rgba(255, 138, 91, .03) 55%, transparent 100%), linear-gradient(180deg, rgba(30, 28, 30, .82), rgba(14, 13, 15, .88)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 0 1px rgba(255, 138, 91, .22), 0 24px 60px -26px rgba(255, 138, 91, .4), 0 30px 60px -30px rgba(0, 0, 0, .9); }
+:host([data-finish="onyx"]) .cat { background: linear-gradient(180deg, rgba(27, 29, 35, .72) 0%, rgba(13, 14, 18, .8) 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .055), 0 18px 36px -20px rgba(0, 0, 0, .8); }
+:host([data-finish="onyx"]) .cat-v { font-weight: 300; font-size: 21px; letter-spacing: -.03em; }
+:host([data-finish="onyx"]) .thermo-step { background: rgba(255, 255, 255, .045); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px rgba(231, 200, 139, .22); color: var(--gold-hi); }
+.thermo-side > * { position: relative; z-index: 1; }
+.thermo-status.fault { color: var(--warn, #c2412d); }
+/* Breit: der Regler links oben neben der ersten Karte des Raums; allein im Raum mittig statt quer über alles. */
+@container (min-width: 1061px) {
+  .bento.room-page > .thermo-section:not(.multi):not(:only-child) { grid-column: span 6; }
+  .bento.room-page > .thermo-section:only-child > .thermo { width: 100%; max-width: 860px; justify-self: center; }
+}

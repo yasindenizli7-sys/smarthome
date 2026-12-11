@@ -1,7 +1,7 @@
 import {el,button,moreInfo,connected,setText,valveIssue,type Hass,type Entity} from './types';
 
 /** An air conditioner or heat pump (`climate.*`) and the room it is in. */
-export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;/** Läuft die Heizung gerade: binary_sensor (an/aus) oder Leistungssensor in W (über 20 W = heizt). Für Geräte ohne hvac_action, z. B. die Fußbodenheizung. */heating?:string;}
+export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;/** Läuft die Heizung gerade: binary_sensor (an/aus) oder Leistungssensor in W (über 20 W = heizt). Für Geräte ohne hvac_action, z. B. die Fußbodenheizung. */heating?:string;/** Was der eigene Fühler misst, z. B. „Boden“ bei einer Fußbodenheizung (Standard: „Jetzt“, oder „Fühler“, wenn er vom Raum abweicht). */reading?:string;}
 /** The modes a tile offers, when the device supports them. `auto` also matches Home Assistant's `heat_cool`. */
 const MODES:[string,string,string][]=[['heat','Heizen','mdi:fire'],['cool','Kühlen','mdi:snowflake'],['auto','Auto','mdi:thermostat-auto']];
 const valid=(s?:string)=>!!s&&s!=='unknown'&&s!=='unavailable';
@@ -72,6 +72,23 @@ export class ClimateControls {
         ? {...target, target_temp_low: Math.min(adjusted, target.target_temp_high)}
         : {...target, target_temp_high: Math.max(adjusted, target.target_temp_low)};
     } else return;
+    this.schedule(id, entity, target, next);
+  }
+
+  /** Ein Ziel direkt setzen (Ziehen am Ring), gerundet und im Bereich des Geräts. */
+  set(id: string, value: number) {
+    const entity = this.hass()?.states[id];
+    if (!entity || !connected(this.hass()) || !valid(entity.state) || entity.state === 'off') return;
+    const target = this.target(id);
+    if (!target || !('temperature' in target)) return;
+    const configuredStep = num(entity.attributes.target_temp_step);
+    const step = configuredStep && configuredStep > 0 ? configuredStep : 0.5;
+    const min = num(entity.attributes.min_temp) ?? 7, max = num(entity.attributes.max_temp) ?? 35;
+    const next = {temperature: Math.round(Math.min(max, Math.max(min, Math.round(value / step) * step)) * 100) / 100};
+    this.schedule(id, entity, target, next, 250);
+  }
+
+  private schedule(id: string, entity: Entity, target: Target | undefined, next: Target, delay = 700) {
     if (sameTarget(target, next)) return;
 
     this.cancel(id);
@@ -85,7 +102,7 @@ export class ClimateControls {
         return;
       }
       void this.call(id, 'set_temperature', edit.value, edit);
-    }, 700);
+    }, delay);
     this.refresh();
   }
 
@@ -119,6 +136,20 @@ export class ClimateControls {
       this.cancel(id);
       void this.call(id, 'set_hvac_mode', {hvac_mode: actualMode});
     }
+  }
+
+  /** Genau diese Betriebsart (z. B. off, heat_cool), wie das Gerät sie nennt. */
+  setMode(id: string, mode: string) {
+    const modes: string[] = this.hass()?.states[id]?.attributes.hvac_modes || [];
+    if (!modes.includes(mode) || this.hass()?.states[id]?.state === mode) return;
+    this.cancel(id);
+    void this.call(id, 'set_hvac_mode', {hvac_mode: mode});
+  }
+
+  preset(id: string, preset: string) {
+    const presets: string[] = this.hass()?.states[id]?.attributes.preset_modes || [];
+    if (!presets.includes(preset)) return;
+    void this.call(id, 'set_preset_mode', {preset_mode: preset});
   }
 
   private cancel(id: string) {

@@ -59,7 +59,7 @@
 
 /* ───────── Material: every panel ───────── */
 .ONYX .extra, .ONYX .tv, .ONYX .vacuum, .ONYX .dishwasher, .ONYX .printer, .ONYX .network, .ONYX .energy, .ONYX .tesla, .ONYX .weather, .ONYX .camera, .ONYX ha-card.coffee,
-.ONYX .rail, .ONYX .dock, .ONYX .media-card, .ONYX .rooms-card, .ONYX .light-tile, .ONYX .glance, .ONYX .empty-room, .ONYX .weather-compact {
+.ONYX .rail, .ONYX .dock, .ONYX .media-card, .ONYX .rooms-card, .ONYX .light-tile, .ONYX .glance, .ONYX .empty-room, .ONYX .weather-compact, .ONYX .thermo, .ONYX .klima-tile {
   background: linear-gradient(180deg, rgba(27, 29, 35, .72) 0%, rgba(13, 14, 18, .8) 100%);
   -webkit-backdrop-filter: blur(30px) saturate(135%);
   backdrop-filter: blur(30px) saturate(135%);
@@ -72,13 +72,13 @@
 }
 /* The rim becomes a hairline: champagne where the light falls, a breath of ice at the far corner. */
 .ONYX .extra::before, .ONYX .tv::before, .ONYX .vacuum::before, .ONYX .dishwasher::before, .ONYX .printer::before, .ONYX .network::before, .ONYX .energy::before, .ONYX .tesla::before, .ONYX .weather::before, .ONYX .camera::before, .ONYX ha-card.coffee::before,
-.ONYX .rail::before, .ONYX .dock::before, .ONYX .media-card::before, .ONYX .rooms-card::before, .ONYX .light-tile::before, .ONYX .glance::before, .ONYX .empty-room::before, .ONYX .weather-compact::before {
+.ONYX .rail::before, .ONYX .dock::before, .ONYX .media-card::before, .ONYX .rooms-card::before, .ONYX .light-tile::before, .ONYX .glance::before, .ONYX .empty-room::before, .ONYX .weather-compact::before, .ONYX .thermo::before, .ONYX .klima-tile::before {
   padding: 1px;
   background: var(--hair);
 }
 /* Registration marks in the corners of the big panels, like an instrument bezel. */
 .ONYX .extra::after, .ONYX .tv::after, .ONYX .vacuum::after, .ONYX .dishwasher::after, .ONYX .printer::after, .ONYX .network::after, .ONYX .energy::after, .ONYX .tesla::after, .ONYX .weather::after, .ONYX .camera::after, .ONYX ha-card.coffee::after,
-.ONYX .media-card::after, .ONYX .rooms-card::after {
+.ONYX .media-card::after, .ONYX .rooms-card::after, .ONYX .thermo::after {
   background:
     linear-gradient(var(--tick), var(--tick)) left 16px top 16px / 11px 1px no-repeat,
     linear-gradient(var(--tick), var(--tick)) left 16px top 16px / 1px 11px no-repeat,
@@ -92,7 +92,7 @@
     linear-gradient(180deg, rgba(255, 255, 255, .03) 0%, transparent 30%);
   opacity: .9;
 }
-.ONYX .rail::after, .ONYX .dock::after, .ONYX .light-tile::after, .ONYX .glance::after, .ONYX .empty-room::after, .ONYX .weather-compact::after {
+.ONYX .rail::after, .ONYX .dock::after, .ONYX .light-tile::after, .ONYX .glance::after, .ONYX .empty-room::after, .ONYX .weather-compact::after, .ONYX .klima-tile::after {
   background: radial-gradient(300px circle at var(--px, 20%) var(--py, -40%), rgba(236, 207, 152, .06) 0%, transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, .03) 0%, transparent 34%);
 }
 

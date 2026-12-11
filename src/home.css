@@ -233,6 +233,15 @@ h2 { font-size: 20px; letter-spacing: -.022em; font-weight: 650; margin: 0; }
 .climate-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .climate-tile { gap: 0; }
 .climate-room, .climate-now { font-size: 12px; font-weight: 600; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
+/* "heizt gerade" hinter der Luftfeuchte: Punkt + Text, orange und pulsierend, solange geheizt wird. */
+.climate-heat { white-space: nowrap; }
+.climate-heat::before { content: ' · '; }
+.climate-now-text:empty + .climate-heat::before { content: none; }
+.climate-heat.on { color: #ff7a1a; }
+.dark .climate-heat.on { color: #ff9a5c; }
+.climate-heat.on::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: climate-heat-pulse 1.6s ease-in-out infinite; }
+@keyframes climate-heat-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .climate-heat.on::after { animation: none; } }
 .climate-modes { display: flex; gap: 4px; padding: 4px; margin-top: 14px; border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
 .climate-mode { flex: 1; min-width: 0; height: 34px; border: 0; border-radius: 999px; display: grid; place-items: center; color: var(--muted); background: transparent; }
 .climate-mode ha-icon { --mdc-icon-size: 18px; }

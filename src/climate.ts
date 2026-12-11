@@ -1,7 +1,7 @@
 import {el,button,moreInfo,connected,setText,type Hass,type Entity} from './types';
 
 /** An air conditioner or heat pump (`climate.*`) and the room it is in. */
-export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;}
+export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;/** Läuft die Heizung gerade: binary_sensor (an/aus) oder Leistungssensor in W (über 20 W = heizt). Für Geräte ohne hvac_action, z. B. die Fußbodenheizung. */heating?:string;}
 /** The modes a tile offers, when the device supports them. `auto` also matches Home Assistant's `heat_cool`. */
 const MODES:[string,string,string][]=[['heat','Heizen','mdi:fire'],['cool','Kühlen','mdi:snowflake'],['auto','Auto','mdi:thermostat-auto']];
 const valid=(s?:string)=>!!s&&s!=='unknown'&&s!=='unavailable';
@@ -15,8 +15,10 @@ export function tileMode(state?:string){return state==='heat_cool'?'auto':state;
 export function degrees(v:number|undefined){return v===undefined?"—":`${Math.round(v*10)/10}°`.replace(".",",");}
 /** The next target: one step up or down, kept inside the device's range. */
 export function stepTarget(e:Entity|undefined,current:number,dir:1|-1){const configuredStep=num(e?.attributes.target_temp_step);const step=configuredStep&&configuredStep>0?configuredStep:0.5;const min=num(e?.attributes.min_temp)??7,max=num(e?.attributes.max_temp)??35;return Math.min(max,Math.max(min,Math.round((current+dir*step)/step)*step));}
+/** Heizt das Gerät gerade? Aus `heating` (binary_sensor oder Leistung in W); `undefined`, wenn nicht bekannt. */
+export function heatingNow(hass:Hass|undefined,c:Climate):boolean|undefined{if(!c.heating)return undefined;const s=hass?.states[c.heating]?.state;if(!valid(s))return undefined;if(s==='on'||s==='heating')return true;if(s==='off'||s==='idle')return false;const w=num(s);return w===undefined?undefined:w>20;}
 /** What it is doing, in words: "Heating to 22°", "Kühlt", "Off". */
-export function climateStatus(e:Entity|undefined){if(!valid(e?.state))return 'Nicht verfügbar';if(e!.state==='off')return 'Aus';const action=e!.attributes.hvac_action as string|undefined;const target=num(e!.attributes.temperature);const verb=action==='heating'?'Heizt':action==='cooling'?'Kühlt':action==='idle'?'Ruht':action==='drying'?'Trocknet':action==='fan'?'Lüfter':({heat:'Heizen',cool:'Kühlen',auto:'Auto',heat_cool:'Auto',dry:'Trocknen',fan_only:'Lüfter'} as Record<string,string>)[e!.state]||e!.state;return target!==undefined&&action!=='idle'?`${verb} auf ${degrees(target)}`:verb;}
+export function climateStatus(e:Entity|undefined,heating?:boolean){if(!valid(e?.state))return 'Nicht verfügbar';if(e!.state==='off')return 'Aus';const action=(e!.attributes.hvac_action as string|undefined)??(heating===undefined?undefined:heating?'heating':'idle');const target=num(e!.attributes.temperature);const verb=action==='heating'?'Heizt':action==='cooling'?'Kühlt':action==='idle'?'Ruht':action==='drying'?'Trocknet':action==='fan'?'Lüfter':({heat:'Heizen',cool:'Kühlen',auto:'Auto',heat_cool:'Auto',dry:'Trocknen',fan_only:'Lüfter'} as Record<string,string>)[e!.state]||e!.state;return target!==undefined&&action!=='idle'?`${verb} auf ${degrees(target)}`:verb;}
 
 type TargetField = 'temperature' | 'target_temp_low' | 'target_temp_high';
 type Target = {temperature: number} | {target_temp_low: number; target_temp_high: number};
@@ -154,6 +156,8 @@ interface Tile {
   toggle: HTMLButtonElement;
   state: HTMLElement;
   now: HTMLElement;
+  nowText: HTMLElement;
+  heat: HTMLElement;
   modes: {mode: string; button: HTMLButtonElement}[];
   targets: Stepper[];
 }
@@ -184,6 +188,10 @@ export class ClimateSection {
       label.addEventListener('click', () => moreInfo(this.element, entity));
       const room = opts.roomName(config.room);
       const now = el('div', 'climate-now');
+      const nowText = el('span', 'climate-now-text');
+      const heat = el('span', 'climate-heat');
+      heat.hidden = true;
+      now.append(nowText, heat);
       const modes = el('div', 'climate-modes');
       modes.setAttribute('role', 'group');
       modes.setAttribute('aria-label', `${name} Modus`);
@@ -202,7 +210,7 @@ export class ClimateSection {
       if (room) card.append(el('div', 'climate-room', room));
       card.append(now, modes, ...targets.map(target => target.element));
       grid.append(card);
-      this.tiles.push({config, element: card, toggle, state, now, modes: modeButtons, targets});
+      this.tiles.push({config, element: card, toggle, state, now, nowText, heat, modes: modeButtons, targets});
     }
   }
 
@@ -229,10 +237,15 @@ export class ClimateSection {
       for (const name of ['heat', 'cool', 'auto']) {
         tile.element.classList.toggle(`mode-${name}`, on && mode === name);
       }
-      setText(tile.state, climateStatus(entity));
+      const heating = on ? heatingNow(hass, tile.config) : undefined;
+      tile.element.classList.toggle('heating', heating === true);
+      setText(tile.state, climateStatus(entity, heating));
       const current = num(entity?.attributes.current_temperature);
-      setText(tile.now, current === undefined ? '' : `${degrees(current)} jetzt`+valveText(hass,tile.config));
-      tile.now.hidden = current === undefined;
+      setText(tile.nowText, current === undefined ? '' : `${degrees(current)} jetzt`+valveText(hass,tile.config));
+      setText(tile.heat, heating === undefined ? '' : heating ? 'heizt gerade' : 'heizt nicht');
+      tile.heat.hidden = heating === undefined;
+      tile.heat.classList.toggle('on', heating === true);
+      tile.now.hidden = current === undefined && heating === undefined;
       tile.toggle.disabled = !online || !this.controls.powerAction(entity);
       tile.toggle.setAttribute('aria-pressed', String(on));
       tile.toggle.setAttribute('aria-label', `${tile.config.name} ${on ? 'aus' : 'ein'}schalten`);

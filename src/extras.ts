@@ -31,7 +31,7 @@ export const binaryText = (deviceClass: unknown, on: boolean) => { const t = BIN
 export const german = (word: string) => WORDS[word.toLowerCase()] ?? word;
 const unitDe = (unit: string) => UNITS[unit.toLowerCase()] ?? unit;
 
-abstract class ExtraCard<C> extends HTMLElement {
+export abstract class ExtraCard<C> extends HTMLElement {
   protected root = this.attachShadow({ mode: 'open' });
   protected config!: C;
   protected data?: Hass;
@@ -91,6 +91,12 @@ export interface BoilerConfig {
   threshold?: string;
 }
 
+/** Heizt der Boiler gerade? Die Leistung der Steckdose (über 50 W) zählt zuerst, weil sie sofort kommt; die Cloud-Meldung des Boilers hängt etwas nach. */
+export function boilerHeating(power: number | undefined, heatingState: string | undefined) {
+  if (power !== undefined) return power > 50;
+  return heatingState === 'on';
+}
+
 export class FlatwhiteBoilerCard extends ExtraCard<BoilerConfig> {
   private nodes: Record<string, HTMLElement> = {};
   setConfig(config: BoilerConfig) {
@@ -130,9 +136,10 @@ export class FlatwhiteBoilerCard extends ExtraCard<BoilerConfig> {
       step.append(down, read, up);
       side.append(step);
     }
+    this.nodes.heat = el('div', 'fact heat-state');
     this.nodes.idle = el('div', 'fact');
     this.nodes.month = el('div', 'fact');
-    side.append(this.nodes.idle, this.nodes.month);
+    side.append(this.nodes.heat, this.nodes.idle, this.nodes.month);
     stage.append(gauge, side);
 
     const actions = el('div', 'actions');
@@ -156,8 +163,8 @@ export class FlatwhiteBoilerCard extends ExtraCard<BoilerConfig> {
     const c = this.config, e = this.e(c.entity);
     const online = connected(this.data) && valid(e?.state);
     const cur = num(e?.attributes.current_temperature), target = num(e?.attributes.temperature);
-    const heating = c.heating ? this.e(c.heating)?.state === 'on' : (this.n(c.power) ?? 0) > 50;
     const power = this.n(c.power);
+    const heating = boilerHeating(power, c.heating ? this.e(c.heating)?.state : undefined);
     const auto = c.auto ? this.e(c.auto)?.state === 'on' : undefined;
     this.card.classList.toggle('heating', heating);
     this.card.classList.toggle('offline', !online);
@@ -169,6 +176,9 @@ export class FlatwhiteBoilerCard extends ExtraCard<BoilerConfig> {
     const p = cur === undefined ? 0 : Math.max(0, Math.min(1, (cur - 20) / 50));
     this.nodes.gauge.style.setProperty('--p', String(Math.round(p * 100)));
     if (this.nodes.comfort) setText(this.nodes.comfort, deg(this.n(c.comfort)));
+    setText(this.nodes.heat, !online ? '' : heating ? `Heizt gerade${power !== undefined && power > 50 ? ` · ${watts(power)}` : ''}` : 'Heizt gerade nicht');
+    this.nodes.heat.hidden = !online;
+    this.nodes.heat.classList.toggle('on', heating);
     const thr = this.n(c.threshold);
     setText(this.nodes.idle, thr !== undefined ? `Nachheizen unter ${deg(thr)}` : '');
     this.nodes.idle.hidden = thr === undefined;

@@ -1,5 +1,6 @@
 import {describe,expect,test} from 'bun:test';
-import {climateStatus,hvacMode,roomTemperature,stepTarget,tileMode} from '../src/climate';
+import {climateStatus,heatingNow,hvacMode,roomTemperature,stepTarget,tileMode} from '../src/climate';
+import {boilerHeating} from '../src/extras';
 import {discover} from '../src/discover';
 import type {Entity,Hass} from '../src/types';
 
@@ -23,6 +24,11 @@ describe('climate tile', () => {
     expect(climateStatus(ac('cool',{hvac_action:'idle',temperature:24}))).toBe('Ruht');
     expect(climateStatus(ac('off'))).toBe('Aus');
     expect(climateStatus(ac('unavailable'))).toBe('Nicht verfügbar');
+    // Ohne hvac_action (Fußbodenheizung) entscheidet der Heiz-Sensor.
+    expect(climateStatus(ac('heat_cool',{temperature:21}),true)).toBe('Heizt auf 21°');
+    expect(climateStatus(ac('heat_cool',{temperature:21}),false)).toBe('Ruht');
+    expect(climateStatus(ac('heat_cool',{temperature:21}))).toBe('Auto auf 21°');
+    expect(climateStatus(ac('heat',{hvac_action:'idle',temperature:21}),true)).toBe('Ruht');
   });
 });
 
@@ -51,5 +57,21 @@ describe('climate discovery', () => {
     expect(roomTemperature(h,'bedroom',found.temperatures,found.climate)).toBe(19.4);
     expect(roomTemperature(h,'bedroom',{},found.climate)).toBe(20.5);
     expect(roomTemperature(h,'kitchen',found.temperatures,found.climate)).toBeUndefined();
+  });
+  test('weiß, ob gerade geheizt wird', () => {
+    const hass=(state:string)=>({states:{'binary_sensor.fbh':{entity_id:'binary_sensor.fbh',state,attributes:{}}}} as unknown as Hass);
+    const c={entity:'climate.bad',name:'FBH',room:'bad',heating:'binary_sensor.fbh'};
+    expect(heatingNow(hass('on'),c)).toBe(true);
+    expect(heatingNow(hass('off'),c)).toBe(false);
+    expect(heatingNow(hass('830'),c)).toBe(true);
+    expect(heatingNow(hass('3'),c)).toBe(false);
+    expect(heatingNow(hass('unavailable'),c)).toBeUndefined();
+    expect(heatingNow(hass('on'),{...c,heating:undefined})).toBeUndefined();
+  });
+  test('Boiler: Steckdosen-Leistung vor Cloud-Meldung', () => {
+    expect(boilerHeating(1450,'off')).toBe(true);
+    expect(boilerHeating(1.5,'on')).toBe(false);
+    expect(boilerHeating(undefined,'on')).toBe(true);
+    expect(boilerHeating(undefined,undefined)).toBe(false);
   });
 });

@@ -73,3 +73,13 @@ climate:
 ## Bauen
 
 `bun install && bun run build` ergibt `dist/flatwhite-de.js`.
+
+## Lizenz und Rechte
+
+- **Code:** MIT-Lizenz (siehe `LICENSE`). Flatwhite DE baut auf [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) von Fabio Petriccione auf (ebenfalls MIT); der Urheberhinweis steht in `LICENSE` und als Kommentar am Anfang von `dist/flatwhite-de.js`.
+- **Keine fremden Bibliotheken im Bundle:** `dist/flatwhite-de.js` enthält nur den eigenen Code dieses Repos. Die Entwicklungswerkzeuge (TypeScript, happy-dom, Playwright, `@mdi/js` für den Test-Harness) werden nicht mit ausgeliefert.
+- **Schriften:** nur die Systemschriften des Geräts – es wird nichts von fremden Servern (z. B. Google Fonts) nachgeladen.
+- **Symbole:** kommen aus Home Assistant selbst (`ha-icon`, Material Design Icons, Apache 2.0); dieses Repo liefert keine Icon-Dateien aus.
+- **Marken:** Namen wie Spotify, Tesla, Philips, Shelly oder Apple/iCloud bezeichnen nur die jeweils angebundenen Geräte und Dienste. Das Design ist eigenständig und lehnt sich an keine Film-, Comic- oder Markenwelt an.
+- **Karten anderer Projekte** (z. B. aus HACS), die im eigenen Dashboard eingebettet werden, gehören nicht zu diesem Repo und stehen unter ihren eigenen Lizenzen.
+

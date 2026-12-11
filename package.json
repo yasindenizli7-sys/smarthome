@@ -20,7 +20,7 @@
   ],
   "sideEffects": true,
   "scripts": {
-    "build": "bun build src/index.ts --outfile dist/flatwhite-de.js --minify --target browser",
+    "build": "bun build src/index.ts --outfile dist/flatwhite-de.js --minify --target browser --banner \"/*! Flatwhite DE | MIT License | Copyright (c) 2026 Fabio Petriccione (Flatwhite, github.com/flatwhiteflow/flatwhite-ha) | Copyright (c) 2026 Flatwhite DE contributors | Full license text: LICENSE in the source repository */\"",
     "check": "tsc -p . --noEmit",
     "test": "TZ=Europe/Dublin bun test",
     "prepublishOnly": "bun run check && bun run build",

@@ -22,7 +22,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .backdrop { position: absolute; inset: 0; z-index: -1; background: #8d8a86; }
 .backdrop-view { position: sticky; top: 0; height: min(100dvh, 100%); overflow: hidden; }
 .backdrop-view > * { position: absolute; inset: 0; opacity: 0; }
-.home.bd-sky .bd-sky-layer, .home.bd-stone .bd-stone-layer, .home.bd-coffee .bd-coffee-layer { opacity: 1; }
+.home.bd-sky .bd-sky-layer, .home.bd-stone .bd-stone-layer, .home.bd-coffee .bd-coffee-layer, .home.bd-onyx .bd-onyx-layer { opacity: 1; }
+.bd-onyx-layer { background: linear-gradient(180deg, #0b0c10, #050608); }
+.swatch-onyx { background: radial-gradient(70% 70% at 30% 25%, rgba(231, 200, 139, .6), transparent 60%), linear-gradient(160deg, #1d1f24, #050608); }
 .bd-sky-layer {
   background:
     radial-gradient(58% 64% at 12% 14%, var(--c1) 0%, transparent 70%),
@@ -100,6 +102,20 @@ main { min-width: 0; width: 100%; max-width: 1480px; display: flex; flex-directi
 .date { font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
 h1 { font-size: 40px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; margin: 0; text-wrap: balance; }
 .summary { color: var(--muted); font-size: 15px; margin-top: 8px; }
+/* Messwert-Leiste unter der Begrüßung: kurze Instrumente, antippen öffnet den Sensor. */
+.telemetry { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.tm { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 14px 8px 11px; border-radius: 999px; background: var(--well, rgba(127, 127, 127, .12)); box-shadow: inset 0 0 0 1px var(--rim-soft, transparent); color: var(--fg); font: inherit; text-align: left; border: 0; transition: transform .15s ease, box-shadow .3s ease; }
+button.tm { cursor: pointer; }
+button.tm:active { transform: scale(.97); }
+.tm ha-icon { --mdc-icon-size: 16px; color: var(--muted); flex: none; }
+.tm-k { font-size: 10.5px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.tm-v { font-size: 14.5px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm.wide .tm-v { max-width: 300px; }
+.tm.live ha-icon { color: #ffb340; }
+.tm.live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; color: #30b864; margin-right: -2px; animation: tm-pulse 2s ease-in-out infinite; flex: none; }
+@keyframes tm-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .tm.live::before { animation: none; } }
+
 .header-right { display: flex; align-items: flex-end; gap: 14px; }
 .clock { font-size: 64px; line-height: .9; font-weight: 300; letter-spacing: -.045em; font-variant-numeric: tabular-nums; margin-right: 4px; }
 .weather-compact {
@@ -419,6 +435,12 @@ main > :has(+ .dock) { margin-bottom: 30px; }
   h1 { font-size: 30px; }
   .clock { display: none; }
   .page-header { flex-wrap: wrap; align-items: flex-start; }
+  .page-header > div:first-child { min-width: 0; max-width: 100%; }
+  /* Schmal: die Messwerte laufen in einer Zeile und lassen sich seitlich wischen. */
+  .telemetry { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 14px -14px 0; padding: 2px 14px 4px; scroll-snap-type: x proximity; }
+  .telemetry::-webkit-scrollbar { display: none; }
+  .tm { flex: none; scroll-snap-align: start; }
+  .tm.wide .tm-v { max-width: 220px; }
 }
 @media (max-width: 760px) {
   .home { grid-template-columns: minmax(0, 1fr); padding: 16px 14px; gap: 12px; }

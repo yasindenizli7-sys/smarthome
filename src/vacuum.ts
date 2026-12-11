@@ -1,6 +1,6 @@
 import { el, icon, connected, emitError, readable, setChildren, setText, type Hass, type Entity } from './types';
 import css from './vacuum.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 import { photo as photoUrl, bindPhoto } from './photos';
 
 /**

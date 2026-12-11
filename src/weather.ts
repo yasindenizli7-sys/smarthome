@@ -1,6 +1,6 @@
 import { el, icon, moreInfo, setAttr, setChildren, setStyleProp, setText, type Hass, type Entity } from './types';
 import css from './weather.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 
 /**
  * Weather: now, the next hours, and the week as temperature-range bars on one shared scale

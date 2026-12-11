@@ -1,6 +1,6 @@
 import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, setStyleProp, type Hass, type Entity } from './types';
 import css from './extras.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 
 /* Flatwhite DE: Karten für Warmwasser-Boiler, Haustür/Klingel und Geräte mit Strommessung. */
 

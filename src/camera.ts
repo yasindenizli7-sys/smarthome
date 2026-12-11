@@ -1,7 +1,7 @@
 import { el, icon, connected, emitError, setChildren, setText, moreInfo, type Hass, type Entity } from './types';
 import { normalizeCamera, type ResolvedCameraConfig } from './camera-discovery';
 import css from './camera.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 
 /**
  * Camera card: a calm live view, and for Tapo cameras (tapo_control) the privacy switch, a round
@@ -104,7 +104,7 @@ export class FlatwhiteCameraCard extends HTMLElement {
   private io?: IntersectionObserver;
   private busy = '';
 
-  static get observedAttributes() { return ['appearance']; }
+  static get observedAttributes() { return ['appearance', 'data-finish']; }
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: CameraConfig) {
@@ -149,7 +149,8 @@ export class FlatwhiteCameraCard extends HTMLElement {
 
   private applyAppearance() {
     const card = this.nodes.card;
-    for (const child of this.childrenCards) child.setAttribute('appearance', this.getAttribute('appearance') || 'light');
+    const finish = this.getAttribute('data-finish');
+    for (const child of this.childrenCards) { child.setAttribute('appearance', this.getAttribute('appearance') || 'light'); if (finish) child.setAttribute('data-finish', finish); else child.removeAttribute('data-finish'); }
     if (!card) return;
     const dark = this.getAttribute('appearance') === 'dark';
     card.classList.toggle('dark', dark);

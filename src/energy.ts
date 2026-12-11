@@ -3,7 +3,7 @@ import { addDays, anchorDay, bandOf, comparePct, monthToDate, startOfDay, summar
 import {EnergyFlow} from './energy-flow';
 import {powerLabel,watts as powerWatts,type EnergyFlowConfig,type EnergySources} from './energy-sources';
 import css from './energy.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 
 /**
  * Electricity card: the latest day from the meter against your usual, that day hour by hour

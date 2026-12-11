@@ -1,6 +1,6 @@
 import { el, icon, connected, emitError, fillRanges, setChildren, setText, syncRange, throttle, type Hass, type Entity } from './types';
 import css from './tv.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 import { photo as photoUrl, hasPhoto, knownRatio, reserveBox } from './photos';
 
 /** Where the screen sits inside tv.webp, in % of the photo. Set `screen` to match your own photo. */

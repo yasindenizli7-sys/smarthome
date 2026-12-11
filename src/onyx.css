@@ -1,0 +1,282 @@
+/*
+ * Onyx: the luxury finish. Smoked black glass, champagne-gold hairlines, ice-blue live telemetry,
+ * thin instrument numerals and engraved small-caps labels. An original design; no third-party artwork.
+ * Every rule starts with `.ONYX`, which material.ts turns into :host([data-finish="onyx"]).
+ * Classic Flatwhite is untouched when the finish is off.
+ */
+
+/* ───────── Tokens ───────── */
+.ONYX .dark, .ONYX .light {
+  --fg: #f3efe7;
+  --muted: rgba(222, 214, 200, .6);
+  --glass: rgba(15, 17, 21, .66);
+  --glass-strong: rgba(22, 24, 29, .82);
+  --well: rgba(255, 255, 255, .045);
+  --well-hover: rgba(255, 255, 255, .085);
+  --raised: rgba(255, 255, 255, .1);
+  --rim: rgba(236, 207, 152, .62);
+  --rim-soft: rgba(255, 255, 255, .12);
+  --rim-low: rgba(255, 255, 255, .065);
+  --drop: rgba(0, 0, 0, .74);
+  --contact: rgba(0, 0, 0, .55);
+  --thick: rgba(255, 255, 255, .015);
+  --spec: rgba(236, 207, 152, .06);
+  --sheen: rgba(255, 255, 255, .025);
+  --bevel-hi: rgba(255, 255, 255, .14);
+  --bevel-lo: rgba(0, 0, 0, .55);
+  --reflect: rgba(255, 255, 255, .05);
+  --border: rgba(255, 255, 255, .08);
+  --track: rgba(255, 255, 255, .075);
+  --slider: #efe2c4;
+  --active: #e7c88b;
+  --active-fg: #17120a;
+  --glow: rgba(231, 200, 139, .36);
+  --primary: #eddcb6;
+  --primary-fg: #15110a;
+  --focus: #7fd8ff;
+  --ok: #72e2b4;
+  --warn: #ff9e8a;
+  --water: #6fcbff;
+  --map: rgba(255, 255, 255, .04);
+  --success: #72e2b4;
+  --warning: #f2c76b;
+  --danger: #ff8a7a;
+  --wheel: #07080a;
+  --shadow: rgba(0, 0, 0, .6);
+  /* Onyx-only */
+  --gold: #e7c88b;
+  --gold-hi: #f8e6bd;
+  --gold-low: rgba(231, 200, 139, .3);
+  --ion: #66d9ff;
+  --ion-low: rgba(102, 217, 255, .16);
+  --engrave: rgba(231, 200, 139, .72);
+  --hair: linear-gradient(145deg, rgba(240, 214, 162, .58), rgba(240, 214, 162, .1) 26%, rgba(255, 255, 255, .03) 55%, rgba(102, 217, 255, .2) 100%);
+  --tick: rgba(231, 200, 139, .42);
+  --hot: #ff9a6b;
+  --cool: #7cc8ff;
+  color-scheme: dark;
+}
+
+/* ───────── Material: every panel ───────── */
+.ONYX .extra, .ONYX .tv, .ONYX .vacuum, .ONYX .dishwasher, .ONYX .printer, .ONYX .network, .ONYX .energy, .ONYX .tesla, .ONYX .weather, .ONYX .camera, .ONYX ha-card.coffee,
+.ONYX .rail, .ONYX .dock, .ONYX .media-card, .ONYX .rooms-card, .ONYX .light-tile, .ONYX .glance, .ONYX .empty-room, .ONYX .weather-compact {
+  background: linear-gradient(180deg, rgba(27, 29, 35, .72) 0%, rgba(13, 14, 18, .8) 100%);
+  -webkit-backdrop-filter: blur(30px) saturate(135%);
+  backdrop-filter: blur(30px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .06),
+    inset 0 -1px 0 rgba(0, 0, 0, .5),
+    0 1px 1px rgba(0, 0, 0, .5),
+    0 18px 36px -18px rgba(0, 0, 0, .8),
+    0 40px 80px -40px rgba(0, 0, 0, .9);
+}
+/* The rim becomes a hairline: champagne where the light falls, a breath of ice at the far corner. */
+.ONYX .extra::before, .ONYX .tv::before, .ONYX .vacuum::before, .ONYX .dishwasher::before, .ONYX .printer::before, .ONYX .network::before, .ONYX .energy::before, .ONYX .tesla::before, .ONYX .weather::before, .ONYX .camera::before, .ONYX ha-card.coffee::before,
+.ONYX .rail::before, .ONYX .dock::before, .ONYX .media-card::before, .ONYX .rooms-card::before, .ONYX .light-tile::before, .ONYX .glance::before, .ONYX .empty-room::before, .ONYX .weather-compact::before {
+  padding: 1px;
+  background: var(--hair);
+}
+/* Registration marks in the corners of the big panels, like an instrument bezel. */
+.ONYX .extra::after, .ONYX .tv::after, .ONYX .vacuum::after, .ONYX .dishwasher::after, .ONYX .printer::after, .ONYX .network::after, .ONYX .energy::after, .ONYX .tesla::after, .ONYX .weather::after, .ONYX .camera::after, .ONYX ha-card.coffee::after,
+.ONYX .media-card::after, .ONYX .rooms-card::after {
+  background:
+    linear-gradient(var(--tick), var(--tick)) left 16px top 16px / 11px 1px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) left 16px top 16px / 1px 11px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right 16px top 16px / 11px 1px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right 16px top 16px / 1px 11px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) left 16px bottom 16px / 11px 1px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) left 16px bottom 16px / 1px 11px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right 16px bottom 16px / 11px 1px no-repeat,
+    linear-gradient(var(--tick), var(--tick)) right 16px bottom 16px / 1px 11px no-repeat,
+    radial-gradient(520px circle at var(--px, 18%) var(--py, -40%), rgba(236, 207, 152, .07) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, .03) 0%, transparent 30%);
+  opacity: .9;
+}
+.ONYX .rail::after, .ONYX .dock::after, .ONYX .light-tile::after, .ONYX .glance::after, .ONYX .empty-room::after, .ONYX .weather-compact::after {
+  background: radial-gradient(300px circle at var(--px, 20%) var(--py, -40%), rgba(236, 207, 152, .06) 0%, transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, .03) 0%, transparent 34%);
+}
+
+/* ───────── Type: thin instrument numerals, engraved labels ───────── */
+.ONYX .title, .ONYX h2 { font-weight: 560; letter-spacing: -.012em; }
+.ONYX .status { color: var(--muted); }
+.ONYX .chip { background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); color: var(--muted); letter-spacing: .02em; }
+.ONYX .chip.hot { background: linear-gradient(180deg, #ffb48c, #ff8a5b); color: #1a0d06; box-shadow: 0 0 18px -4px rgba(255, 138, 91, .6); }
+.ONYX .badge { background: radial-gradient(120% 120% at 30% 20%, rgba(231, 200, 139, .16), rgba(255, 255, 255, .03) 60%); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .22), inset 0 1px 0 rgba(255, 255, 255, .06); }
+.ONYX .badge ha-icon { color: var(--gold); }
+.ONYX .lv-value, .ONYX .gauge-value, .ONYX .temp, .ONYX .kwh, .ONYX .climate-target-value, .ONYX .clock, .ONYX .lv-today-val, .ONYX .pct, .ONYX .level, .ONYX .range {
+  font-weight: 250;
+  letter-spacing: -.045em;
+}
+.ONYX .lv-value, .ONYX .temp, .ONYX .clock {
+  background: linear-gradient(180deg, #ffffff 10%, #e6d3a6 120%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.ONYX .lv-label, .ONYX .step-label, .ONYX .climate-target-label, .ONYX .gauge-label, .ONYX .st-sub {
+  text-transform: uppercase; letter-spacing: .16em; font-size: 10.5px; font-weight: 600; color: var(--engrave);
+}
+
+/* ───────── Controls ───────── */
+.ONYX .round, .ONYX .power, .ONYX .icon-button, .ONYX .climate-step, .ONYX .theme-button, .ONYX .room-toggle, .ONYX .activity-control {
+  background: rgba(255, 255, 255, .04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+@media (hover: hover) {
+  .ONYX .round:hover:not(:disabled), .ONYX .icon-button:hover:not(:disabled), .ONYX .climate-step:hover:not(:disabled), .ONYX .theme-button:hover, .ONYX .room-toggle:hover:not(:disabled) {
+    background: rgba(231, 200, 139, .1); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .4), 0 0 18px -6px var(--glow);
+  }
+}
+.ONYX .primary {
+  background: linear-gradient(180deg, #f6e5bf 0%, #d9b46e 100%); color: #17120a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(120, 80, 20, .35), 0 10px 26px -12px rgba(231, 200, 139, .7);
+}
+.ONYX .primary.busy { background: linear-gradient(180deg, #ffb48c, #ff8a5b); color: #1a0d06; }
+.ONYX .secondary, .ONYX .toggle-chip { background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.ONYX .toggle-chip.on { background: rgba(114, 226, 180, .12); color: var(--ok); box-shadow: inset 0 0 0 1px rgba(114, 226, 180, .45), 0 0 20px -8px rgba(114, 226, 180, .6); }
+.ONYX .power.active, .ONYX .power.on, .ONYX .round.on, .ONYX .program.selected, .ONYX .app.selected, .ONYX .climate-mode.selected, .ONYX .room-toggle.on {
+  background: linear-gradient(180deg, #f6e5bf, #d9b46e); color: #17120a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 0 1px rgba(231, 200, 139, .5), 0 8px 24px -8px rgba(231, 200, 139, .7);
+}
+.ONYX .mode.selected, .ONYX .option.selected, .ONYX .lv-tab.sel { background: rgba(231, 200, 139, .14); color: var(--gold-hi); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .45); }
+.ONYX .modes, .ONYX .options, .ONYX .segmented, .ONYX .lv-tabs, .ONYX .climate-modes { background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 2px 6px rgba(0, 0, 0, .35); }
+.ONYX input[type=range] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 2px 5px rgba(0, 0, 0, .4); }
+.ONYX ::selection { background: rgba(231, 200, 139, .4); color: #fff; }
+
+/* ───────── Live telemetry in ice blue ───────── */
+.ONYX .lv-live.on { color: var(--ion); background: var(--ion-low); box-shadow: inset 0 0 0 1px rgba(102, 217, 255, .35), 0 0 16px -6px rgba(102, 217, 255, .7); }
+.ONYX .lv-chart, .ONYX .st-year, .ONYX .lv-phase, .ONYX .lv-device {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .015));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.ONYX .lv-device.sel { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, transparent), color-mix(in srgb, var(--c) 5%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent), 0 0 24px -10px var(--c); }
+.ONYX .lv-chart { background-image: linear-gradient(rgba(255, 255, 255, .025) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px), linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .01)); background-size: 24px 24px, 24px 24px, auto; }
+.ONYX .lv-line { filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 70%, transparent)); }
+.ONYX .lv-fill { box-shadow: 0 0 14px -4px color-mix(in srgb, var(--c) 70%, transparent); }
+.ONYX .fact.heat-state.on, .ONYX .climate-heat.on { color: #ffb48c; text-shadow: 0 0 12px rgba(255, 138, 91, .55); }
+
+/* Tagesbalken: auf Schwarz macht halbe Deckkraft die Farben braun – lieber kräftig und nur leicht gedimmt. */
+.ONYX .st-stack { opacity: .78; }
+.ONYX .st-day.sel .st-stack { opacity: 1; filter: drop-shadow(0 0 12px rgba(231, 200, 139, .22)); }
+.ONYX .st-track { background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+
+/* ───────── Termine ───────── */
+.ONYX .agenda { --now: var(--ion); }
+.ONYX .ag-today { background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .012)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.ONYX .ag-date { border-right-color: rgba(231, 200, 139, .2); }
+.ONYX .ag-num { font-weight: 200; font-size: 52px; background: linear-gradient(180deg, #ffffff 10%, #e6d3a6 120%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ONYX .ag-weekday { letter-spacing: .01em; }
+.ONYX .ag-month, .ONYX .ag-group-day { text-transform: uppercase; letter-spacing: .18em; font-size: 10.5px; color: var(--engrave); }
+.ONYX .ag-group-day { color: var(--gold); }
+.ONYX .ag-track { background: rgba(0, 0, 0, .3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 2px 6px rgba(0, 0, 0, .35); }
+.ONYX .ag-now { box-shadow: 0 0 10px 1px rgba(102, 217, 255, .7); }
+.ONYX .ag-now::before { box-shadow: 0 0 10px rgba(102, 217, 255, .9); }
+.ONYX .ag-block { box-shadow: inset 3px 0 0 var(--c), 0 0 18px -8px var(--c); }
+.ONYX .ag-row { background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .015)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.ONYX .ag-bar { box-shadow: 0 0 12px -2px var(--c); }
+.ONYX .ag-empty { background: rgba(255, 255, 255, .025); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+
+/* ───────── Gauges ───────── */
+.ONYX .extra.dark .gauge::after, .ONYX .gauge::after { background: radial-gradient(100% 100% at 50% 0%, #1b1d22, #0b0c0f); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(231, 200, 139, .12), 0 0 30px -10px rgba(0, 0, 0, .8); }
+.ONYX .gauge { filter: drop-shadow(0 0 12px rgba(231, 200, 139, .18)); }
+
+/* ───────── Motion: panels rise in when a page opens (applied to the home grid below) ───────── */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes onyx-rise { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+}
+
+/* ═════════ Home shell (only inside the home card) ═════════ */
+
+/* Backdrop: graphite night with a champagne bloom, a breath of ice and a fine engineering grid. */
+.ONYX .bd-onyx-layer {
+  background:
+    radial-gradient(60% 48% at 10% -4%, rgba(231, 200, 139, .15) 0%, transparent 66%),
+    radial-gradient(52% 52% at 104% 104%, rgba(102, 217, 255, .09) 0%, transparent 70%),
+    radial-gradient(38% 30% at 72% 24%, rgba(255, 255, 255, .025) 0%, transparent 70%),
+    linear-gradient(180deg, #0b0c10 0%, #050608 100%);
+}
+.ONYX .bd-onyx-layer::before {
+  content: ''; position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, .03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .03) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(90% 70% at 50% 20%, #000 0%, transparent 80%); mask-image: radial-gradient(90% 70% at 50% 20%, #000 0%, transparent 80%);
+}
+.ONYX .bd-onyx-layer::after {
+  content: ''; position: absolute; inset: -20%;
+  background: radial-gradient(30% 26% at 30% 30%, rgba(231, 200, 139, .07), transparent 70%), radial-gradient(26% 24% at 70% 70%, rgba(102, 217, 255, .05), transparent 70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes onyx-drift { 0% { transform: translate3d(-3%, -2%, 0) rotate(0deg); } 50% { transform: translate3d(3%, 2%, 0) rotate(8deg); } 100% { transform: translate3d(-3%, -2%, 0) rotate(0deg); } }
+  .ONYX .bd-onyx-layer::after { animation: onyx-drift 48s ease-in-out infinite; }
+}
+.ONYX .home.bd-onyx .scrim { background: linear-gradient(180deg, rgba(0, 0, 0, .25), transparent 30%); }
+.ONYX .swatch-onyx { background: radial-gradient(70% 70% at 30% 25%, rgba(231, 200, 139, .55), transparent 60%), linear-gradient(160deg, #1d1f24, #050608); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .55), 0 2px 8px rgba(0, 0, 0, .5); }
+.ONYX .swatch.selected { box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .6), 0 0 0 2.5px #0b0c10, 0 0 0 4px var(--gold), 0 0 16px -2px var(--glow); }
+
+/* Header: engraved date, a light greeting and a thin champagne clock. */
+.ONYX .date { text-transform: uppercase; letter-spacing: .24em; font-size: 11.5px; font-weight: 600; color: var(--engrave); margin-bottom: 10px; }
+.ONYX h1 { font-weight: 300; font-size: 46px; letter-spacing: -.035em; background: linear-gradient(180deg, #fff 30%, #d9c79f 140%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ONYX .clock { font-size: 88px; font-weight: 200; letter-spacing: -.055em; line-height: .86; }
+@container (max-width: 1060px) { .ONYX .clock { font-size: 64px; } }
+@container (max-width: 680px) { .ONYX h1 { font-size: 34px; line-height: 1.08; } }
+.ONYX .weather-compact ha-icon { color: var(--gold); filter: drop-shadow(0 0 8px rgba(231, 200, 139, .45)); }
+.ONYX .weather-temperature { font-weight: 300; font-size: 26px; }
+
+/* Section headings: small caps with a hairline running out to the right. */
+.ONYX .section-heading { align-items: center; }
+.ONYX .section-heading h2 { display: flex; align-items: center; gap: 14px; flex: 1; font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .26em; color: var(--engrave); }
+.ONYX .section-heading h2::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(231, 200, 139, .45), rgba(231, 200, 139, 0)); }
+.ONYX .section-heading > span { font-size: 12px; letter-spacing: .06em; }
+
+/* Lights and climate: lit tiles glow champagne; heating ones glow ember. */
+.ONYX .light-tile { border-radius: 26px; }
+.ONYX .light-tile.on {
+  background: linear-gradient(160deg, rgba(231, 200, 139, .2) 0%, rgba(231, 200, 139, .05) 55%, transparent 100%), linear-gradient(180deg, rgba(30, 30, 33, .82), rgba(14, 14, 17, .88));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 0 1px rgba(231, 200, 139, .22), 0 24px 60px -26px rgba(231, 200, 139, .45), 0 30px 60px -30px rgba(0, 0, 0, .9);
+}
+.ONYX .light-tile.on::after { background: radial-gradient(150px circle at 41px 41px, rgba(231, 200, 139, .32), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 34%); }
+.ONYX .light-tile.on .power-toggle { background: linear-gradient(180deg, #f6e5bf, #d9b46e); color: #17120a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 0 0 1px rgba(231, 200, 139, .45), 0 0 28px -4px rgba(231, 200, 139, .7); }
+.ONYX .power-toggle { background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.ONYX .climate-tile.on.heating {
+  background: linear-gradient(160deg, rgba(255, 138, 91, .2) 0%, rgba(255, 138, 91, .05) 55%, transparent 100%), linear-gradient(180deg, rgba(30, 28, 28, .82), rgba(15, 13, 13, .88));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 0 1px rgba(255, 138, 91, .25), 0 24px 60px -26px rgba(255, 138, 91, .45), 0 30px 60px -30px rgba(0, 0, 0, .9);
+}
+.ONYX .climate-tile.on.heating::after { background: radial-gradient(150px circle at 41px 41px, rgba(255, 138, 91, .32), transparent 70%); }
+.ONYX .climate-tile.on.heating .power-toggle { background: linear-gradient(180deg, #ffc3a2, #ff8a5b); color: #1a0d06; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 28px -4px rgba(255, 138, 91, .7); }
+.ONYX .climate-tile.on.mode-heat { --active: #e7c88b; --active-fg: #17120a; --glow: rgba(231, 200, 139, .4); }
+.ONYX .climate-target-value { font-size: 34px; }
+.ONYX .device-name { font-weight: 560; }
+
+/* Rooms: quiet wells with the room's colour as an engraved ring, not a sticker. */
+.ONYX .room-icon { color: var(--room); background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--room) 50%, transparent), 0 0 18px -8px var(--room); }
+.ONYX .room-row.lit .room-icon, .ONYX .room-row.busy .room-icon { background: color-mix(in srgb, var(--room) 16%, transparent); }
+.ONYX .room-row:not(.lit):not(.busy) .room-icon { filter: saturate(.6); opacity: .85; }
+.ONYX .room-row + .room-row { border-top-color: rgba(255, 255, 255, .05); }
+.ONYX .room-lights { background: linear-gradient(180deg, #f6e5bf, #d9b46e); color: #17120a; }
+
+/* Live strip and dock. */
+.ONYX .activity { background: linear-gradient(180deg, rgba(27, 29, 35, .8), rgba(13, 14, 18, .86)); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .2), 0 14px 30px -14px rgba(0, 0, 0, .8); }
+.ONYX .activity-icon { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 0 20px -6px var(--tone); }
+.ONYX .dock { background: rgba(12, 13, 16, .82); }
+.ONYX .dock > .dock-pill { background: linear-gradient(180deg, rgba(231, 200, 139, .2), rgba(231, 200, 139, .07)); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .5), 0 0 22px -6px rgba(231, 200, 139, .55); }
+.ONYX .nav-item { font-weight: 550; letter-spacing: .01em; color: rgba(243, 239, 231, .78); }
+.ONYX .nav-item.active { color: var(--gold-hi); }
+.ONYX .rail { background: rgba(12, 13, 16, .8); }
+.ONYX .rail-divider { background: rgba(231, 200, 139, .25); }
+
+/* Telemetry strip under the greeting (see home.ts). */
+.ONYX .tm { background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 1px 0 rgba(255, 255, 255, .04); }
+.ONYX .tm.live { box-shadow: inset 0 0 0 1px rgba(102, 217, 255, .3), 0 0 22px -10px rgba(102, 217, 255, .8); }
+.ONYX .tm.live .tm-v { color: var(--ion); }
+.ONYX .tm-k { color: var(--engrave); }
+.ONYX .tm ha-icon { color: var(--gold); }
+.ONYX .tm.live ha-icon, .ONYX .tm.live::before { color: var(--ion); }
+.ONYX .tm.live::before { box-shadow: 0 0 8px var(--ion); }
+.ONYX .tm-v { font-weight: 500; letter-spacing: .01em; }
+@media (hover: hover) { .ONYX button.tm:hover { box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .4), 0 0 20px -8px var(--glow); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ONYX .bento > * { animation: onyx-rise .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+  .ONYX .bento > :nth-child(2) { animation-delay: .04s; } .ONYX .bento > :nth-child(3) { animation-delay: .08s; }
+  .ONYX .bento > :nth-child(4) { animation-delay: .12s; } .ONYX .bento > :nth-child(5) { animation-delay: .16s; }
+  .ONYX .bento > :nth-child(6) { animation-delay: .2s; } .ONYX .bento > :nth-child(n+7) { animation-delay: .24s; }
+  .ONYX .page-header { animation: onyx-rise 1s cubic-bezier(.16, 1, .3, 1) backwards; }
+}

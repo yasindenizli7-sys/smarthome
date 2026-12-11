@@ -2,7 +2,7 @@ import { el, icon, connected, emitError, setChildren, setText, type Hass, type E
 import {wallboxReading,type ChargerContext} from './car-charger';
 import {powerLabel} from './energy-sources';
 import css from './tesla.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 import { photo as photoUrl, bindPhoto } from './photos';
 
 /**
@@ -136,7 +136,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
   /** A command the car hasn't confirmed yet: which action, the watched entity and its state when sent. */
   private pending?: { id: string; entity: string; state?: string; timer: ReturnType<typeof setTimeout> };
 
-  static get observedAttributes() { return ['appearance']; }
+  static get observedAttributes() { return ['appearance', 'data-finish']; }
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: TeslaConfig) {
@@ -260,6 +260,7 @@ export class FlatwhiteTeslaCard extends HTMLElement {
 
   private applyAppearance() {
     for(const child of this.vehicleCards.values())if(child.getAttribute('appearance')!==(this.getAttribute('appearance')||'light'))child.setAttribute('appearance',this.getAttribute('appearance')||'light');
+    const finish=this.getAttribute('data-finish');for(const child of this.vehicleCards.values()){if(finish){if(child.getAttribute('data-finish')!==finish)child.setAttribute('data-finish',finish);}else if(child.hasAttribute('data-finish'))child.removeAttribute('data-finish');}
     const card = this.nodes.card;
     if (!card) return;
     const dark = this.getAttribute('appearance') === 'dark';

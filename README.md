@@ -20,6 +20,15 @@ Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) 
 
 ```yaml
 type: custom:flatwhite-home-card
+backdrop: onyx         # Standard-Look: onyx (schwarz, champagner), stone, coffee oder sky
+telemetry: true        # Messwerte unter der Begrüßung (Leistung, heute, innen, außen, nächster Termin)
+agenda:                # Termine aus HA-Kalendern, z. B. iCloud über CalDAV
+  room: home
+  days: 14
+  calendars:
+    - entity: calendar.privat
+    - entity: calendar.arbeit
+      name: Arbeit
 boiler:
   entity: water_heater.boiler
   room: kuche
@@ -69,6 +78,8 @@ climate:
     room: wohnzimmer
     valve: sensor.wohnzimmer_ventil
 ```
+
+Die Termine gibt es auch als eigene Karte (`type: custom:flatwhite-agenda-card` mit denselben Optionen). Für iCloud empfiehlt sich die CalDAV-Integration mit einem app-spezifischen Passwort (`https://caldav.icloud.com`): sie braucht keine Zwei-Faktor-Bestätigung.
 
 ## Bauen
 

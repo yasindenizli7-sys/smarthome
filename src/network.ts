@@ -1,7 +1,7 @@
 import { speedtestReading } from './speedtest';
 import { el, icon, moreInfo, setText, type Hass, type Entity } from './types';
 import css from './network.css' with { type: 'text' };
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 
 /**
  * Network card: is the internet up (Ping), how fast is it (Speedtest.net), and which devices are on

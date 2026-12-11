@@ -4,7 +4,7 @@ import { resolveBindings, type RegistryItem } from './lamarzocco/bindings';
 import { validState,parseTime,boilerState,boilerIndicator,waterTankStatus,countdown,shotTime } from './lamarzocco/state';
 import { el,icon,button,connected,loadPrefs,savePrefs,setText,type Hass } from './types';
 import css from './coffee.css' with {type:'text'};
-import glass from './glass.css' with { type: 'text' };
+import { glass } from './material';
 const INDICATOR_LABELS: Record<string, string> = { coffee: 'Kaffee', steam: 'Dampf', water: 'Wasser' };
 export interface CoffeeConfig {type?:string;entity:string;model?:'auto'|MachineModel;finish?:string;style?:'signature'|'glass';title?:string;}
 export class FlatwhiteCoffeeCard extends HTMLElement {

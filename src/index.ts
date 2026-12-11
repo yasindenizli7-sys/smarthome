@@ -1,6 +1,7 @@
 import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteControlsCard,FlatwhiteEmbedCard,FlatwhiteSpotifyCard,FlatwhiteBalanceCard,FlatwhiteStromCard} from './extras';
 import {FlatwhiteCoffeeCard} from './coffee';
 import {FlatwhiteStromLiveCard} from './strom-live';
+import {FlatwhiteAgendaCard} from './agenda';
 import {FlatwhiteHomeCard} from './home';
 import {FlatwhiteTeslaCard} from './tesla';
 import {FlatwhiteVacuumCard} from './vacuum';
@@ -22,6 +23,7 @@ if(!customElements.get('flatwhite-controls-card'))customElements.define('flatwhi
 if(!customElements.get('flatwhite-balance-card'))customElements.define('flatwhite-balance-card',FlatwhiteBalanceCard);
 if(!customElements.get('flatwhite-strom-card'))customElements.define('flatwhite-strom-card',FlatwhiteStromCard);
 if(!customElements.get('flatwhite-strom-live-card'))customElements.define('flatwhite-strom-live-card',FlatwhiteStromLiveCard);
+if(!customElements.get('flatwhite-agenda-card'))customElements.define('flatwhite-agenda-card',FlatwhiteAgendaCard);
 if(!customElements.get('flatwhite-embed-card'))customElements.define('flatwhite-embed-card',FlatwhiteEmbedCard);
 if(!customElements.get('flatwhite-spotify-card'))customElements.define('flatwhite-spotify-card',FlatwhiteSpotifyCard);
 if(!customElements.get('flatwhite-tv-card'))customElements.define('flatwhite-tv-card',FlatwhiteTvCard);
@@ -42,6 +44,7 @@ if(!registry.some((c:any)=>c.type==='flatwhite-printer-card'))registry.push({typ
 if(!registry.some((c:any)=>c.type==='flatwhite-network-card'))registry.push({type:'flatwhite-network-card',name:'Netzwerk',description:'Internetstatus, Speedtest, Werbeblocker und Tailscale-Geräte.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-strom-card'))registry.push({type:'flatwhite-strom-card',name:'Strom-Skala',description:'Wohin dein Strom jeden Tag geht – nach Verbrauchern aufgeteilt, mit Tagesbudget und Jahresprognose.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-strom-live-card'))registry.push({type:'flatwhite-strom-live-card',name:'Strom live',description:'Was gerade verbraucht wird, in Echtzeit, dazu heute in kWh und Euro und ein Verlauf für Live, 24 h, Woche, Monat und Jahr – je Gerät umschaltbar.',preview:false});
+if(!registry.some((c:any)=>c.type==='flatwhite-agenda-card'))registry.push({type:'flatwhite-agenda-card',name:'Termine',description:'Termine aus Home-Assistant-Kalendern (z. B. iCloud über CalDAV): heute als Zeitleiste mit Jetzt-Marke, danach die nächsten Tage.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-energy-card'))registry.push({type:'flatwhite-energy-card',name:'Strom',description:'Der letzte Tag deines Zählers, Stunde für Stunde nach Tarif, dazu Woche und Monat.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-camera-card'))registry.push({type:'flatwhite-camera-card',name:'Kamera',description:'Ruhiges Livebild; bei Tapo-Kameras auch Privatmodus, Schwenken / Neigen, gespeicherte Positionen und Erkennung.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-weather-card'))registry.push({type:'flatwhite-weather-card',name:'Wetter',description:'Jetzt, die nächsten Stunden und die Woche als Temperaturbalken.',preview:false});

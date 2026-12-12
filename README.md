@@ -101,6 +101,7 @@ Die Termine gibt es auch als eigene Karte (`type: custom:flatwhite-agenda-card` 
 
 - Jede Raumseite beginnt mit dem **Regler** des Raums: Ring zum Ziehen, ± und Betriebsart (bei Homematic IP „Wochenplan“ und „Manuell“) sowie Boost, wenn das Gerät ihn kann. Danach folgen Bedienung, Geräte und zuletzt die Einstellungen.
 - `climate[].reading`: Name des eigenen Fühlers, z. B. `Boden` bei einer Fußbodenheizung. Ohne Angabe steht „Jetzt“, oder „Fühler“, wenn er vom Raumthermometer (`temperatures`) abweicht.
+- `climate[].goal`: Wunsch-Raumtemperatur (`input_number`/`number`), z. B. für eine Fußbodenheizung, die bei Erreichen ausgeschaltet wird. Erscheint direkt unter dem Regler mit − / +. Dazu optional `goal_label` (Standard „Raumtemperatur“) und `goal_hint`.
 - In der Übersicht zeigt **Raumklima** je Raum eine Kachel. Antippen öffnet den Raum. Mit `climate_tiles: full` gibt es die alten Regler-Kacheln.
 - Unter der Begrüßung stehen **Kategorien**: Klima, Strom, Warmwasser, Termine und Draußen. Klima öffnet die Seite `heizung`, Strom die Seite `energie`, falls es diese Räume gibt. `telemetry: false` blendet sie aus.
 - Ein Raum mit `overview: false` ist eine eigene Seite: Karten mit diesem `room` stehen nur dort und nicht in der Übersicht.

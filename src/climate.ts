@@ -1,7 +1,7 @@
 import {el,button,moreInfo,connected,setText,valveIssue,type Hass,type Entity} from './types';
 
 /** An air conditioner or heat pump (`climate.*`) and the room it is in. */
-export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;/** Läuft die Heizung gerade: binary_sensor (an/aus) oder Leistungssensor in W (über 20 W = heizt). Für Geräte ohne hvac_action, z. B. die Fußbodenheizung. */heating?:string;/** Was der eigene Fühler misst, z. B. „Boden“ bei einer Fußbodenheizung (Standard: „Jetzt“, oder „Fühler“, wenn er vom Raum abweicht). */reading?:string;}
+export interface Climate {entity:string;name:string;room:string;icon?:string;/** Ventilöffnung in % (Heizkörper / Fußbodenheizung). */valve?:string|string[];humidity?:string;/** Läuft die Heizung gerade: binary_sensor (an/aus) oder Leistungssensor in W (über 20 W = heizt). Für Geräte ohne hvac_action, z. B. die Fußbodenheizung. */heating?:string;/** Was der eigene Fühler misst, z. B. „Boden“ bei einer Fußbodenheizung (Standard: „Jetzt“, oder „Fühler“, wenn er vom Raum abweicht). */reading?:string;/** Wunsch-Raumtemperatur als input_number/number, z. B. „Bad-Ziel“: wird unter dem Regler mit − / + angezeigt. */goal?:string;/** Beschriftung dazu (Standard „Raumtemperatur“). */goal_label?:string;/** Kleine Erklärung darunter. */goal_hint?:string;}
 /** The modes a tile offers, when the device supports them. `auto` also matches Home Assistant's `heat_cool`. */
 const MODES:[string,string,string][]=[['heat','Heizen','mdi:fire'],['cool','Kühlen','mdi:snowflake'],['auto','Auto','mdi:thermostat-auto']];
 const valid=(s?:string)=>!!s&&s!=='unknown'&&s!=='unavailable';
@@ -150,6 +150,15 @@ export class ClimateControls {
     const presets: string[] = this.hass()?.states[id]?.attributes.preset_modes || [];
     if (!presets.includes(preset)) return;
     void this.call(id, 'set_preset_mode', {preset_mode: preset});
+  }
+
+  /** Zahl setzen (input_number / number), z. B. die Wunsch-Raumtemperatur. */
+  async number(id: string, value: number) {
+    const hass = this.hass();
+    if (!hass || !connected(hass)) return;
+    try { await hass.callService(id.split('.')[0], 'set_value', {entity_id: id, value}); }
+    catch { this.error('Der Wert ließ sich nicht setzen. Bitte nochmal versuchen.'); }
+    this.refresh();
   }
 
   private cancel(id: string) {

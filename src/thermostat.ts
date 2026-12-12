@@ -93,6 +93,7 @@ interface Hero {
   config: Climate; element: HTMLElement; dial: HTMLElement; ring: SVGSVGElement; ticks: SVGGElement; fill: SVGPathElement; now: SVGCircleElement; knob: SVGGElement;
   mode: HTMLElement; target: HTMLElement; nowText: HTMLElement; down: HTMLButtonElement; up: HTMLButtonElement;
   status: HTMLElement; modes: HTMLElement; boost: HTMLButtonElement; hint: HTMLElement; note: HTMLElement;
+  goal?: {row: HTMLElement; value: HTMLElement; down: HTMLButtonElement; up: HTMLButtonElement; pending?: number; timer?: ReturnType<typeof setTimeout>};
   scale?: string; modeKey?: string; drag?: number; range: {min: number; max: number; step: number};
 }
 
@@ -112,6 +113,7 @@ export class RoomThermostat {
   private build(config: Climate): Hero {
     const {entity} = config;
     const card = el('article', 'thermo');
+    card.lang = 'de';
     card.dataset.entity = entity;
     card.classList.toggle('left-out', this.opts.hidden.has(entity));
 
@@ -168,13 +170,53 @@ export class RoomThermostat {
     const note = el('div', 'thermo-note');
     const controlsRow = el('div', 'thermo-controls');
     controlsRow.append(modes, boost);
-    side.append(head, controlsRow, hint, note);
+    side.append(head, controlsRow);
+    let goal: Hero['goal'];
+    if (config.goal) {
+      const row = el('div', 'thermo-goal');
+      const glyph = el('span', 'thermo-goal-icon'); glyph.append(icon('mdi:home-thermometer-outline'));
+      const text = el('div', 'thermo-goal-text');
+      text.append(el('div', 'thermo-goal-label', config.goal_label || 'Raumtemperatur'));
+      if (config.goal_hint) text.append(el('div', 'thermo-goal-hint', config.goal_hint));
+      const value = el('span', 'thermo-goal-value');
+      const gd = button(`${config.goal_label || 'Raumtemperatur'} senken`, 'mdi:minus', () => this.stepGoal(hero, -1), 'thermo-goal-step');
+      const gu = button(`${config.goal_label || 'Raumtemperatur'} erhöhen`, 'mdi:plus', () => this.stepGoal(hero, 1), 'thermo-goal-step');
+      const stepper = el('div', 'thermo-goal-stepper'); stepper.append(gd, value, gu);
+      row.append(glyph, text, stepper);
+      side.append(row);
+      goal = {row, value, down: gd, up: gu};
+    }
+    side.append(hint, note);
     card.append(dial, side);
     this.element.append(card);
 
-    const hero: Hero = {config, element: card, dial, ring, ticks, fill, now, knob, mode, target, nowText, down, up, status, modes, boost, hint, note, range: {min: 5, max: 30, step: 0.5}};
+    const hero: Hero = {config, element: card, dial, ring, ticks, fill, now, knob, mode, target, nowText, down, up, status, modes, boost, hint, note, goal, range: {min: 5, max: 30, step: 0.5}};
     this.bindDrag(hero);
     return hero;
+  }
+
+  /** Wunsch-Raumtemperatur: sofort anzeigen, kurz gesammelt senden. */
+  private stepGoal(h: Hero, dir: 1 | -1) {
+    const g = h.goal, id = h.config.goal, e = id ? this.hass?.states[id] : undefined;
+    if (!g || !id || !e || !connected(this.hass)) return;
+    const a = e.attributes, step = Number(a.step) || 0.5, min = Number(a.min ?? 5), max = Number(a.max ?? 30);
+    const base = g.pending ?? Number(e.state);
+    if (!Number.isFinite(base)) return;
+    const next = Math.min(max, Math.max(min, Math.round((base + dir * step) / step) * step));
+    g.pending = next;
+    this.renderGoal(h);
+    if (g.timer) clearTimeout(g.timer);
+    g.timer = setTimeout(() => { g.timer = undefined; void this.controls.number(id, next).finally(() => setTimeout(() => { g.pending = undefined; this.renderGoal(h); }, 1500)); }, 500);
+  }
+
+  private renderGoal(h: Hero) {
+    const g = h.goal, e = h.config.goal ? this.hass?.states[h.config.goal] : undefined;
+    if (!g) return;
+    const v = g.pending ?? (e && Number.isFinite(Number(e.state)) ? Number(e.state) : undefined);
+    setText(g.value, degrees(v));
+    const ok = !!e && connected(this.hass) && e.state !== 'unavailable';
+    g.down.disabled = !ok || (v !== undefined && v <= Number(e!.attributes.min ?? -Infinity));
+    g.up.disabled = !ok || (v !== undefined && v >= Number(e!.attributes.max ?? Infinity));
   }
 
   /** Ziehen am Ring: Vorschau beim Ziehen, gesendet beim Loslassen. */
@@ -260,7 +302,7 @@ export class RoomThermostat {
     const fault = valveFault(hass, h.config);
     const reached = current !== undefined && single !== undefined && current >= single - 0.2;
     const doing = !online ? 'Nicht erreichbar' : off ? 'Ausgeschaltet' : heating ? 'Heizt gerade' : reached ? 'Temperatur erreicht' : 'Heizt gerade nicht';
-    setText(h.status, [doing, online && !off ? (fault ? `⚠ ${fault}` : valve !== undefined ? `Ventil ${valve} %` : '') : ''].filter(Boolean).join(' · '));
+    setText(h.status, [doing, online && !off ? (fault ? `⚠ ${fault}` : valve !== undefined ? `Ventil ${valve}\u00a0%` : '') : ''].filter(Boolean).join(' · '));
     h.status.classList.toggle('on', heating);
     h.status.classList.toggle('fault', !!fault);
 
@@ -288,6 +330,7 @@ export class RoomThermostat {
     h.hint.hidden = !h.hint.textContent;
     setText(h.note, fault ? `⚠ ${fault}: Das Ventil meldet keine Öffnung. Am Thermostat die Taste drücken, bis es neu anlernt.` : '');
     h.note.hidden = !fault;
+    this.renderGoal(h);
   }
 
   /** Skala: feine Striche je Grad, kräftiger alle 5°, mit Zahl an den Enden. */
@@ -359,7 +402,7 @@ export class ClimateGlance {
       const label = readingLabel(t.config, current, room);
       setText(t.temp, room === undefined ? '—' : degrees(room));
       const parts = [!online ? 'Nicht erreichbar' : off ? 'Aus' : '', label && current !== undefined ? `${label} ${degrees(current)}` : ''];
-      if (online && !off) parts.push(single !== undefined ? `Ziel ${degrees(single)}` : '', fault ? `⚠ ${fault}` : valve !== undefined && !label ? `Ventil ${valve} %` : '');
+      if (online && !off) parts.push(single !== undefined ? `Ziel ${degrees(single)}` : '', fault ? `⚠ ${fault}` : valve !== undefined && !label ? `Ventil ${valve}\u00a0%` : '');
       setText(t.detail, parts.filter(Boolean).join(' · '));
       setText(t.badge, heating ? 'Heizt' : '');
       t.badge.hidden = !heating;

@@ -38,7 +38,7 @@
 .thermo-step:active:not(:disabled) { scale: .92; }
 @media (hover: hover) { .thermo-step:hover:not(:disabled) { background: var(--well-hover); } }
 
-.thermo-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; max-width: 640px; }
+.thermo-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; max-width: 640px; container-type: inline-size; }
 .thermo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .thermo-titles { min-width: 0; }
 .thermo-titles h2 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -.022em; }
@@ -63,6 +63,24 @@
 .thermo-boost ha-icon { --mdc-icon-size: 18px; color: #ff9a5c; }
 .thermo-boost.selected, .thermo-boost.selected:disabled { opacity: 1; color: #ff9a5c; box-shadow: inset 0 0 0 1px rgba(255, 154, 92, .5), 0 0 22px -8px rgba(255, 138, 91, .7); }
 @media (hover: hover) { .thermo-boost:hover:not(:disabled) { background: var(--well-hover); } }
+.thermo-goal { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 12px; border-radius: 22px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low); }
+.thermo-goal-icon { flex: none; width: 38px; height: 38px; border-radius: 13px; display: grid; place-items: center; background: var(--well-hover, rgba(255,255,255,.06)); }
+.thermo-goal-icon ha-icon { --mdc-icon-size: 20px; }
+.thermo-goal-text { flex: 1; min-width: 0; }
+.thermo-goal-label { font-size: 15px; font-weight: 650; }
+.thermo-goal-hint { font-size: 12px; color: var(--muted); margin-top: 1px; line-height: 1.35; }
+.thermo-goal-stepper { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rim-low); }
+.thermo-goal-step { width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; background: transparent; color: var(--fg); }
+.thermo-goal-step ha-icon { --mdc-icon-size: 18px; }
+@media (hover: hover) { .thermo-goal-step:hover:not(:disabled) { background: var(--well-hover); } }
+.thermo-goal-value { min-width: 52px; text-align: center; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* Schmale Seitenspalte (Regler neben anderen Karten): Titel trennen, Ziel-Zeile untereinander. */
+@container (max-width: 320px) {
+  .thermo-titles h2 { font-size: 21px; }
+  .thermo-goal { flex-wrap: wrap; }
+  .thermo-goal-icon { display: none; }
+  .thermo-goal-stepper { width: 100%; justify-content: space-between; }
+}
 .thermo-hint { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-top: -8px; }
 .thermo-note { font-size: 13px; line-height: 1.45; padding: 12px 14px; border-radius: 16px; background: rgba(255, 120, 90, .12); color: var(--warn, #c2412d); box-shadow: inset 0 0 0 1px rgba(255, 120, 90, .26); }
 .thermo.left-out { opacity: .5; }
@@ -74,6 +92,7 @@
   .thermo-head { order: -1; }
   .thermo-dial { max-width: 280px; margin: -4px auto 0; }
   .thermo-controls { order: 1; }
+  .thermo-goal { order: 1; }
   .thermo-facts { order: 2; }
   .thermo-hint { order: 3; margin-top: -4px; }
   .thermo-note { order: 4; }
@@ -161,5 +180,6 @@
 /* Breit: der Regler links oben neben der ersten Karte des Raums; allein im Raum mittig statt quer über alles. */
 @container (min-width: 1061px) {
   .bento.room-page > .thermo-section:not(.multi):not(:only-child) { grid-column: span 6; }
+  .bento.room-page > .thermo-section:not(.multi):not(:only-child) > .thermo { grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 24px; padding: 24px 26px 24px 22px; }
   .bento.room-page > .thermo-section:only-child > .thermo { width: 100%; max-width: 860px; justify-self: center; }
 }

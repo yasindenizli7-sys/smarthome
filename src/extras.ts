@@ -318,6 +318,14 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     }
   }
 }
+/** Uhrzeit „HH:MM[:SS]“ um `minutes` vor oder zurück, auf das Raster gerundet, über Mitternacht hinweg. */
+export function timeStep(state: string | undefined, dir: 1 | -1, minutes: number) {
+  const m = /^(\d\d):(\d\d)/.exec(state || ''); if (!m) return undefined;
+  const now = Number(m[1]) * 60 + Number(m[2]);
+  const snapped = dir > 0 ? Math.floor(now / minutes) * minutes + minutes : Math.ceil(now / minutes) * minutes - minutes;
+  const t = ((snapped % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}:00`;
+}
 /** Zeitpunkt in Vergangenheit oder Zukunft lesbar machen. */
 function when(d: Date) {
   if (d.getTime() <= Date.now() + 60000) return relative(d);
@@ -515,7 +523,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         const b = el('button', 'switch'); b.type = 'button'; b.append(el('span', 'knob'));
         b.addEventListener('click', () => this.toggle(r));
         r.control = b; row.append(b);
-      } else if (NUMBER.has(domain) && !item.readonly) {
+      } else if ((NUMBER.has(domain) || domain === 'input_datetime') && !item.readonly) {
         const step = el('div', 'stepper small');
         r.down = button('Weniger', 'mdi:minus', () => this.nudge(r, -1), 'round');
         r.up = button('Mehr', 'mdi:plus', () => this.nudge(r, 1), 'round');
@@ -556,7 +564,14 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
     else this.call('homeassistant', 'toggle', { entity_id: id });
   }
   private nudge(r: ControlRow, dir: 1 | -1) {
-    const e = this.e(r.item.entity); const v = num(e?.state); if (v === undefined) return;
+    const e = this.e(r.item.entity);
+    if (r.item.entity.startsWith('input_datetime.')) {
+      /* Uhrzeit in 30-Minuten-Schritten, über Mitternacht hinweg */
+      const next = timeStep(e?.state, dir, 30); if (!next) return;
+      this.call('input_datetime', 'set_datetime', { entity_id: r.item.entity, time: next });
+      return;
+    }
+    const v = num(e?.state); if (v === undefined) return;
     const step = num(e?.attributes.step) || 1, min = num(e?.attributes.min) ?? 0, max = num(e?.attributes.max) ?? 100;
     const next = Math.round(Math.min(max, Math.max(min, v + dir * step)) * 1000) / 1000;
     this.call(r.item.entity.split('.')[0], 'set_value', { entity_id: r.item.entity, value: next });
@@ -597,7 +612,12 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       }
       if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : binaryText(domain === 'binary_sensor' ? e!.attributes.device_class : undefined, on)) : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));
       if (r.control) { r.control.classList.toggle('on', on); r.control.setAttribute('aria-pressed', String(on)); r.control.disabled = !live || !ok; }
-      if (r.value) {
+      if (r.value && domain === 'input_datetime') {
+        const t = /^(\d\d):(\d\d)/.exec(e?.state || '');
+        setText(r.value, t ? `${t[1]}:${t[2]}` : '—');
+        r.down!.disabled = r.up!.disabled = !live || !t;
+        r.state.hidden = true;
+      } else if (r.value) {
         const v = num(e?.state);
         setText(r.value, v === undefined ? '—' : `${String(Math.round(v * 100) / 100).replace('.', ',')}${unit ? ' ' + unit : ''}`);
         r.down!.disabled = r.up!.disabled = !live || !ok;

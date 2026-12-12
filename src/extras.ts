@@ -200,11 +200,17 @@ export interface DoorConfig {
   open?: string;
   /** event.* oder binary_sensor der Klingel */
   ring?: string;
+  /** event.* oder binary_sensor der Bewegung */
+  motion?: string;
+  /** Kamera (z. B. local_file) mit dem gespeicherten Foto vom letzten Klingeln */
+  ring_photo?: string;
+  /** Kamera mit dem gespeicherten Foto der letzten Bewegung */
+  motion_photo?: string;
 }
 export interface DoorsConfig { doors: DoorConfig[]; title?: string; }
 
 export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
-  private rows: { config: DoorConfig; row: HTMLElement; img?: HTMLImageElement; when: HTMLElement; open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout> }[] = [];
+  private rows: { config: DoorConfig; row: HTMLElement; img?: HTMLImageElement; when: HTMLElement; open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout>; shots: { camera: string; source?: string; img: HTMLImageElement; time: HTMLElement }[] }[] = [];
   private imgTick = 0;
   private refresh?: ReturnType<typeof setInterval>;
   setConfig(config: DoorsConfig | DoorConfig[]) {
@@ -238,7 +244,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
       const when = el('div', 'door-when');
       info.append(el('div', 'door-name', d.name), when);
       row.append(info);
-      const entry: (typeof this.rows)[number] = { config: d, row, img, when, armed: 0 };
+      const entry: (typeof this.rows)[number] = { config: d, row, img, when, armed: 0, shots: [] };
       if (d.open) {
         const b = el('button', 'primary open'); b.type = 'button';
         const label = el('span', '', 'Tür öffnen');
@@ -248,6 +254,23 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
         row.append(b);
       }
       list.append(row);
+      const photos: [string, string, string | undefined][] = [];
+      if (d.ring_photo) photos.push(['Klingeln', d.ring_photo, d.ring]);
+      if (d.motion_photo) photos.push(['Bewegung', d.motion_photo, d.motion]);
+      if (photos.length) {
+        const strip = el('div', 'door-shots');
+        for (const [name, camera, source] of photos) {
+          const b = el('button', 'door-shot'); b.type = 'button'; b.setAttribute('aria-label', `${d.name}: Foto ${name}`);
+          const shotImg = el('img'); shotImg.alt = ''; shotImg.loading = 'lazy';
+          const cap = el('span', 'shot-cap'), time = el('span', 'shot-time');
+          cap.append(el('span', 'shot-name', name), time);
+          b.append(shotImg, cap);
+          b.addEventListener('click', () => moreInfo(this, camera));
+          strip.append(b);
+          entry.shots.push({ camera, source, img: shotImg, time });
+        }
+        list.append(strip);
+      }
       this.rows.push(entry);
     }
     card.append(head, list);
@@ -281,6 +304,17 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
       r.row.classList.toggle('ringing', recent);
       setText(r.when, ago === undefined ? (cam ? 'Kamera bereit' : '') : recent ? 'Klingelt gerade!' : `Zuletzt geklingelt ${relative(at!)}`);
       if (r.open) r.open.disabled = !connected(this.data) || !valid(this.e(r.config.open)?.state);
+      for (const p of r.shots) {
+        const photo = this.e(p.camera), src = this.e(p.source);
+        const t = src ? new Date(src.entity_id.startsWith('event.') ? src.state : src.last_changed || '') : undefined;
+        const ok = t && !Number.isNaN(t.getTime());
+        if (photo?.attributes.entity_picture) {
+          // Neu laden, sobald ein neues Ereignis kam (Foto wird dann neu gespeichert).
+          const url = `${photo.attributes.entity_picture}&v=${ok ? t!.getTime() : 0}-${Math.floor(this.imgTick / 6)}`;
+          if (p.img.getAttribute('src') !== url) p.img.src = url;
+        }
+        setText(p.time, ok ? relative(t!) : 'noch keins');
+      }
     }
   }
 }

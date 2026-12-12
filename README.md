@@ -47,6 +47,9 @@ doors:
       camera: camera.haustur
       open: button.tur_offnen
       ring: event.haustur_klingeln
+      motion: event.haustur_bewegung          # optional
+      ring_photo: camera.haustur_klingeln     # optional: gespeichertes Foto (z. B. Local File)
+      motion_photo: camera.haustur_bewegung   # optional
 appliances:
   room: kuche
   price: input_number.strompreis

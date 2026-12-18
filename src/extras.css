@@ -81,6 +81,10 @@ header { display: flex; align-items: center; gap: 13px; }
 .shot-cap { position: absolute; inset: auto 0 0 0; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 18px 10px 8px; font-size: 12px; background: linear-gradient(to top, #000a, #0000); }
 .shot-name { font-weight: 700; }
 .shot-time { opacity: .85; white-space: nowrap; }
+.shot-empty { display: none; position: absolute; inset: 0; place-items: center; color: var(--muted); }
+.shot-empty ha-icon { --mdc-icon-size: 26px; opacity: .55; }
+.missing > img { visibility: hidden; }
+.missing > .shot-empty { display: grid; }
 .door.ringing .door-when { color: var(--hot); font-weight: 700; }
 .open { flex: none; }
 .open.armed { background: var(--hot); color: #fff; }

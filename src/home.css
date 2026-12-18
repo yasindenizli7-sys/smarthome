@@ -443,6 +443,8 @@ main > :has(+ .dock) { margin-bottom: 30px; }
   .clock { display: none; }
   .page-header { flex-wrap: wrap; align-items: flex-start; }
   .page-header > div:first-child { min-width: 0; max-width: 100%; }
+  /* Uhr ist hier aus, das Wetter oft als eigene Karte: dann bliebe rechts ein leerer Block, der umbricht und 24 px Lücke macht. */
+  .header-right:not(:has(> :not([hidden], .clock))) { display: none; }
   /* Schmal: die Messwerte laufen in einer Zeile und lassen sich seitlich wischen. */
   .telemetry { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 14px -14px 0; padding: 2px 14px 4px; scroll-snap-type: x proximity; }
   .telemetry::-webkit-scrollbar { display: none; }

@@ -210,7 +210,7 @@ export interface DoorConfig {
 export interface DoorsConfig { doors: DoorConfig[]; title?: string; }
 
 export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
-  private rows: { config: DoorConfig; row: HTMLElement; img?: HTMLImageElement; when: HTMLElement; open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout>; shots: { camera: string; source?: string; img: HTMLImageElement; time: HTMLElement }[] }[] = [];
+  private rows: { config: DoorConfig; row: HTMLElement; img?: HTMLImageElement; when: HTMLElement; open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout>; shots: { camera: string; source?: string; img: HTMLImageElement; time: HTMLElement; box: HTMLElement }[] }[] = [];
   private imgTick = 0;
   private refresh?: ReturnType<typeof setInterval>;
   setConfig(config: DoorsConfig | DoorConfig[]) {
@@ -236,7 +236,8 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
       let img: HTMLImageElement | undefined;
       if (d.camera) {
         const shot = el('button', 'snapshot'); shot.type = 'button'; shot.setAttribute('aria-label', `${d.name} live ansehen`);
-        img = el('img'); img.alt = ''; shot.append(img, el('span', 'live-tag', 'LIVE'));
+        img = el('img'); img.alt = ''; shot.append(img, empty(), el('span', 'live-tag', 'LIVE'));
+        watchImage(img, shot);
         shot.addEventListener('click', () => moreInfo(this, d.camera!));
         row.append(shot);
       }
@@ -264,10 +265,11 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
           const shotImg = el('img'); shotImg.alt = ''; shotImg.loading = 'lazy';
           const cap = el('span', 'shot-cap'), time = el('span', 'shot-time');
           cap.append(el('span', 'shot-name', name), time);
-          b.append(shotImg, cap);
+          b.append(shotImg, empty(), cap);
+          watchImage(shotImg, b);
           b.addEventListener('click', () => moreInfo(this, camera));
           strip.append(b);
-          entry.shots.push({ camera, source, img: shotImg, time });
+          entry.shots.push({ camera, source, img: shotImg, time, box: b });
         }
         list.append(strip);
       }
@@ -313,10 +315,17 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
           const url = `${photo.attributes.entity_picture}&v=${ok ? t!.getTime() : 0}-${Math.floor(this.imgTick / 6)}`;
           if (p.img.getAttribute('src') !== url) p.img.src = url;
         }
-        setText(p.time, ok ? relative(t!) : 'noch keins');
+        setText(p.time, p.box.classList.contains('missing') ? 'kein Foto' : ok ? relative(t!) : 'noch keins');
       }
     }
   }
+}
+/** Platzhalter für ein Bild, das (noch) nicht geladen werden kann. */
+function empty() { const s = el('span', 'shot-empty'); s.append(icon('mdi:image-off-outline')); return s; }
+/** Kaputtes Bild (z. B. Foto nie gespeichert, Kamera offline) nicht als Fehlersymbol zeigen, sondern als Platzhalter. */
+function watchImage(img: HTMLImageElement, box: HTMLElement) {
+  img.addEventListener('error', () => box.classList.add('missing'));
+  img.addEventListener('load', () => box.classList.remove('missing'));
 }
 /** Uhrzeit „HH:MM[:SS]“ um `minutes` vor oder zurück, auf das Raster gerundet, über Mitternacht hinweg. */
 export function timeStep(state: string | undefined, dir: 1 | -1, minutes: number) {

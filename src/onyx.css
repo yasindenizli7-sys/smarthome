@@ -215,7 +215,7 @@
 .ONYX .date { text-transform: uppercase; letter-spacing: .24em; font-size: 11.5px; font-weight: 600; color: var(--engrave); margin-bottom: 10px; }
 .ONYX h1 { font-weight: 300; font-size: 46px; letter-spacing: -.035em; background: linear-gradient(180deg, #fff 30%, #d9c79f 140%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ONYX .clock { font-size: 88px; font-weight: 200; letter-spacing: -.055em; line-height: .86; }
-@container (max-width: 1060px) { .ONYX .clock { font-size: 64px; } }
+@container (max-width: 1200px) { .ONYX .clock { font-size: 64px; } }
 @container (max-width: 680px) { .ONYX h1 { font-size: 34px; line-height: 1.08; } }
 .ONYX .weather-compact ha-icon { color: var(--gold); filter: drop-shadow(0 0 8px rgba(231, 200, 139, .45)); }
 .ONYX .weather-temperature { font-weight: 300; font-size: 26px; }

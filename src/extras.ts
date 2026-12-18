@@ -219,13 +219,51 @@ type DoorRow = {
   open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout>;
   /** Standbild: wann zuletzt geladen, Fehlversuche, nächster Versuch */
   still: { ok?: number; fails: number; next: number; busy: boolean };
+  /** Letztes Bild aus einem selbst geöffneten Live-Bild (für Kameras ohne Standbilder, z. B. Ring ohne Abo); bleibt im Browser. */
+  frame?: { t: number; url: string };
   shots: { camera: string; source?: string; img: HTMLImageElement; time: HTMLElement; box: HTMLElement }[];
 };
 /** Wie oft der Takt läuft; Standbilder je Tür nach `refresh`. */
 const DOOR_TICK = 5000;
 /** Live-Bild in der Karte endet von selbst: eine Ring-Live-Sitzung belegt die Kamera und den Akku einer Batterie-Klingel. */
 const DOOR_LIVE_MS = 2 * 60000;
-const ageText = (ms: number) => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} Min.`;
+export const ageText = (ms: number) => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : ms < 3600000 ? `${Math.round(ms / 60000)} Min.`
+  : ms < 48 * 3600000 ? `${Math.round(ms / 3600000)} Std.` : `${Math.round(ms / 86400000)} T.`;
+/** Letztes Live-Bild je Kamera, nur im Browser dieses Geräts. */
+const FRAME_KEY = (camera: string) => `flatwhite-door-frame:${camera}`;
+function loadFrame(camera: string): { t: number; url: string } | undefined {
+  try {
+    const f = JSON.parse(localStorage.getItem(FRAME_KEY(camera)) || 'null');
+    return f && typeof f.t === 'number' && typeof f.url === 'string' && f.url.startsWith('data:image/') ? f : undefined;
+  } catch { return undefined; }
+}
+function saveFrame(camera: string, f: { t: number; url: string }) { try { localStorage.setItem(FRAME_KEY(camera), JSON.stringify(f)); } catch { /* voll oder gesperrt: dann eben nur bis zum Neuladen */ } }
+/** Das <video> des Live-Bilds finden, auch durch die Shadow-DOMs der HA-Karten hindurch. */
+export function findVideo(root: Element | ShadowRoot | null | undefined, depth = 0): HTMLVideoElement | undefined {
+  if (!root || depth > 12) return undefined;
+  for (const n of Array.from(root.querySelectorAll('*'))) {
+    if (n.tagName === 'VIDEO') return n as HTMLVideoElement;
+    const v = findVideo((n as HTMLElement).shadowRoot, depth + 1);
+    if (v) return v;
+  }
+  return undefined;
+}
+/** Aktuelles Videobild als JPEG (höchstens 640 px breit); nichts bei noch schwarzem oder fehlendem Bild. */
+export function grabFrame(v: HTMLVideoElement, max = 640): string | undefined {
+  if (!v.videoWidth || !v.videoHeight || v.readyState < 2) return undefined;
+  const k = Math.min(1, max / v.videoWidth);
+  const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+  const ctx = c.getContext('2d');
+  if (!ctx) return undefined;
+  try {
+    ctx.drawImage(v, 0, 0, c.width, c.height);
+    const px = ctx.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < px.length; i += 4 * 97) { sum += px[i] + px[i + 1] + px[i + 2]; n += 3; }
+    if (!n || sum / n < 4) return undefined;
+    return c.toDataURL('image/jpeg', 0.72);
+  } catch { return undefined; }
+}
 
 export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
   private rows: DoorRow[] = [];
@@ -268,7 +306,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     for (const d of this.config.doors) {
       const row = el('div', 'door');
       const when = el('div', 'door-when');
-      const entry: DoorRow = { config: d, row, when, armed: 0, shots: [], still: { fails: 0, next: 0, busy: false } };
+      const entry: DoorRow = { config: d, row, when, armed: 0, shots: [], still: { fails: 0, next: 0, busy: false }, frame: d.camera ? loadFrame(d.camera) : undefined };
       if (d.camera) {
         const shot = el('button', 'snapshot'); shot.type = 'button'; shot.setAttribute('aria-label', `${d.name} live ansehen`);
         const img = el('img'); img.alt = '';
@@ -278,6 +316,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
         shot.addEventListener('click', () => this.toggleLive(entry));
         row.append(shot);
         entry.shot = shot; entry.img = img; entry.tag = tag;
+        if (entry.frame) { this.showFrame(entry); this.showAge(entry, Date.now()); }
       }
       const info = el('div', 'door-info');
       info.append(el('div', 'door-name', d.name), when);
@@ -317,7 +356,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     this.photoTick++;
     const now = Date.now();
     const visible = this.seen && (typeof document === 'undefined' || document.visibilityState !== 'hidden');
-    if (this.live) this.liveNote(this.live, now);
+    if (this.live) { this.liveNote(this.live, now); this.keepFrame(this.live.row, this.live.card); }
     for (const r of this.rows) {
       if (visible && r.shot && this.live?.row !== r && !r.still.busy && now >= r.still.next) this.fetchStill(r);
       this.showAge(r, now);
@@ -335,7 +374,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
       const now = Date.now();
       r.still = { ok: now, fails: 0, next: every ? now + every : Infinity, busy: false };
       r.img?.replaceWith(im); r.img = im;
-      r.shot!.classList.remove('missing');
+      r.shot!.classList.remove('missing', 'from-live');
       this.showAge(r, now);
     });
     im.addEventListener('error', () => {
@@ -343,19 +382,38 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
       /* ohne je ein Bild (z. B. Ring ohne Abo liefert keine Standbilder): selten nachfragen, Live geht trotzdem */
       const wait = r.still.ok ? 60000 : fails >= 2 ? 5 * 60000 : 20000;
       r.still = { ok: r.still.ok, fails, next: now + wait, busy: false };
-      if (!r.still.ok) r.shot!.classList.add('missing');
+      if (!r.still.ok) this.showFrame(r);
       this.showAge(r, now);
     });
     im.src = `${pic}${pic.includes('?') ? '&' : '?'}t=${Date.now()}`;
   }
+  /** Ohne Standbild der Kamera: das zuletzt selbst gesehene Live-Bild zeigen, sonst „Live ansehen“. */
+  private showFrame(r: DoorRow) {
+    if (!r.shot || !r.img) return;
+    const f = r.still.ok === undefined ? r.frame : undefined;
+    if (f && r.img.getAttribute('src') !== f.url) r.img.src = f.url;
+    r.shot.classList.toggle('missing', r.still.ok === undefined && !f);
+    r.shot.classList.toggle('from-live', !!f);
+  }
+  /** Bild aus dem offenen Live-Bild merken (alle paar Sekunden und beim Schließen). */
+  private keepFrame(r: DoorRow, card: any) {
+    if (!r.config.camera || !card) return;
+    const v = findVideo(card.shadowRoot) ?? findVideo(card);
+    const url = v && grabFrame(v);
+    if (!url) return;
+    r.frame = { t: Date.now(), url };
+    saveFrame(r.config.camera, r.frame);
+    this.showFrame(r);
+  }
   private showAge(r: DoorRow, now: number) {
     if (!r.tag) return;
     const live = this.live?.row === r;
-    const age = r.still.ok === undefined ? undefined : now - r.still.ok;
+    const since = r.still.ok ?? r.frame?.t;
+    const age = since === undefined ? undefined : now - since;
     r.tag.hidden = !live && age === undefined;
     r.tag.classList.toggle('stale', !live && age !== undefined && age > 60000);
     setText(r.tag, live ? 'LIVE' : age === undefined ? '' : ageText(age));
-    setAttr(r.tag, 'title', live ? 'Live-Bild' : age === undefined ? '' : `Standbild von vor ${ageText(age)}`);
+    setAttr(r.tag, 'title', live ? 'Live-Bild' : age === undefined ? '' : r.still.ok === undefined ? `Letztes Live-Bild von vor ${ageText(age)}` : `Standbild von vor ${ageText(age)}`);
   }
   /** Live-Bild direkt in der Karte (Home-Assistant-Kamerastream), endet nach zwei Minuten von selbst. */
   private async toggleLive(r: DoorRow) {
@@ -397,6 +455,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
   private closeLive() {
     const l = this.live;
     if (!l) return;
+    this.keepFrame(l.row, l.card);
     this.live = undefined;
     clearTimeout(l.timer);
     l.panel.remove();

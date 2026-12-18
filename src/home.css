@@ -117,6 +117,13 @@ button.tm:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .tm.live::before { animation: none; } }
 
 .header-right { display: flex; align-items: flex-end; gap: 14px; }
+/* Begrüßung und Kategorien dürfen schmaler werden (die Chips brechen dann um), statt die Uhr aus dem Bild zu schieben. */
+.page-header > div:first-child { flex: 1 1 auto; min-width: 0; }
+/* Tablet-Breite mit fünf Kategorien: die Chips sind wichtiger als die große Uhr. */
+@container (max-width: 1110px) {
+  .page-header:has(.telemetry > :nth-child(5)) .clock { display: none; }
+  .page-header:has(.telemetry > :nth-child(5)) .header-right:not(:has(> :not([hidden], .clock))) { display: none; }
+}
 .clock { font-size: 64px; line-height: .9; font-weight: 300; letter-spacing: -.045em; font-variant-numeric: tabular-nums; margin-right: 4px; }
 .weather-compact {
   display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 8px; text-align: left;

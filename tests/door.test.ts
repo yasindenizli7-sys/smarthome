@@ -95,3 +95,72 @@ describe('Eingang: Bilder', () => {
     card.remove();
   });
 });
+
+describe('Eingang: letztes Live-Bild als Standbild', () => {
+  test('Alter lesbar: Sekunden, Minuten, Stunden, Tage', async () => {
+    const { ageText } = await import('../src/extras');
+    expect(ageText(59000)).toBe('59 s');
+    expect(ageText(5 * 60000)).toBe('5 Min.');
+    expect(ageText(3 * 3600000)).toBe('3 Std.');
+    expect(ageText(3 * 86400000)).toBe('3 T.');
+  });
+
+  test('Kamera ohne Standbilder: das gemerkte Live-Bild steht mit Alter da statt „Live ansehen“', async () => {
+    const { FlatwhiteDoorCard } = await import('../src/extras');
+    if (!customElements.get('flatwhite-door-card')) customElements.define('flatwhite-door-card', FlatwhiteDoorCard);
+    const url = 'data:image/jpeg;base64,AAAA';
+    localStorage.setItem('flatwhite-door-frame:camera.live', JSON.stringify({ t: Date.now() - 10 * 60000, url }));
+    const cap = captureImages();
+    try {
+      const card = document.createElement('flatwhite-door-card') as InstanceType<typeof FlatwhiteDoorCard>;
+      document.body.append(card);
+      card.setConfig({ doors: [{ name: 'Wohnungstür', camera: 'camera.live' }] });
+      card.hass = hass();
+      const live = card.shadowRoot!.querySelector('.snapshot') as HTMLElement;
+      expect(live.querySelector('img')!.getAttribute('src')).toBe(url);
+      const fetch = cap.made.find(i => (i.getAttribute('src') || '').startsWith('/api/camera_proxy/camera.live'))!;
+      fetch.dispatchEvent(new Event('error'));
+      expect(live.classList.contains('missing')).toBe(false);
+      expect(live.classList.contains('from-live')).toBe(true);
+      const tag = live.querySelector('.live-tag') as HTMLElement;
+      expect(tag.hidden).toBe(false);
+      expect(tag.textContent).toBe('10 Min.');
+      expect(tag.classList.contains('stale')).toBe(true);
+      expect(tag.getAttribute('title')).toBe('Letztes Live-Bild von vor 10 Min.');
+      card.remove();
+    } finally { cap.restore(); localStorage.removeItem('flatwhite-door-frame:camera.live'); }
+  });
+
+  test('Bild aus dem offenen Live-Bild wird gemerkt (durch verschachtelte Shadow-DOMs)', async () => {
+    const { FlatwhiteDoorCard, findVideo } = await import('../src/extras');
+    if (!customElements.get('flatwhite-door-card')) customElements.define('flatwhite-door-card', FlatwhiteDoorCard);
+    // HA-Karte nachbauen: picture-entity > hui-image > ha-camera-stream > video
+    const host = document.createElement('div'), inner = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).append(inner);
+    const video = document.createElement('video');
+    inner.attachShadow({ mode: 'open' }).append(video);
+    expect(findVideo(host.shadowRoot)).toBe(video);
+    for (const [k, v] of Object.entries({ videoWidth: 1280, videoHeight: 720, readyState: 4 })) Object.defineProperty(video, k, { value: v });
+    const proto = HTMLCanvasElement.prototype as any;
+    const orig = { getContext: proto.getContext, toDataURL: proto.toDataURL };
+    proto.getContext = () => ({ drawImage() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(90) }) });
+    proto.toDataURL = function (this: HTMLCanvasElement) { return `data:image/jpeg;base64,${this.width}x${this.height}`; };
+    try {
+      const card = document.createElement('flatwhite-door-card') as InstanceType<typeof FlatwhiteDoorCard>;
+      document.body.append(card);
+      card.setConfig({ doors: [{ name: 'Wohnungstür', camera: 'camera.live' }] });
+      card.hass = hass();
+      const row = (card as any).rows[0];
+      (card as any).keepFrame(row, host);
+      expect(row.frame.url).toBe('data:image/jpeg;base64,640x360');
+      expect(JSON.parse(localStorage.getItem('flatwhite-door-frame:camera.live')!).url).toBe(row.frame.url);
+      expect(card.shadowRoot!.querySelector('.snapshot img')!.getAttribute('src')).toBe(row.frame.url);
+      // schwarzes Bild (Stream noch nicht da) wird nicht gemerkt
+      proto.getContext = () => ({ drawImage() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) });
+      row.frame = undefined;
+      (card as any).keepFrame(row, host);
+      expect(row.frame).toBeUndefined();
+      card.remove();
+    } finally { Object.assign(proto, orig); localStorage.removeItem('flatwhite-door-frame:camera.live'); }
+  });
+});

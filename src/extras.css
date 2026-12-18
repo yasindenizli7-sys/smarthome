@@ -529,3 +529,5 @@ button.bal-cv:active { transform: scale(.97); }
   .ag-date { border-right: 0; padding-right: 0; }
   .ag-row { grid-template-columns: 4px 60px 1fr; gap: 10px; }
 }
+/* Standbild aus dem letzten selbst geöffneten Live-Bild: etwas gedämpft, damit es nicht wie ein aktuelles Bild wirkt. */
+.snapshot.from-live img { filter: saturate(.75) brightness(.9); }

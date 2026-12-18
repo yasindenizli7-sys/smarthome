@@ -2,6 +2,7 @@ import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteC
 import {FlatwhiteCoffeeCard} from './coffee';
 import {FlatwhiteStromLiveCard} from './strom-live';
 import {FlatwhiteWarmupCard} from './warmup';
+import {FlatwhiteHealthCard} from './health';
 import {FlatwhiteAgendaCard} from './agenda';
 import {FlatwhiteHomeCard} from './home';
 import {FlatwhiteTeslaCard} from './tesla';
@@ -25,6 +26,7 @@ if(!customElements.get('flatwhite-balance-card'))customElements.define('flatwhit
 if(!customElements.get('flatwhite-strom-card'))customElements.define('flatwhite-strom-card',FlatwhiteStromCard);
 if(!customElements.get('flatwhite-strom-live-card'))customElements.define('flatwhite-strom-live-card',FlatwhiteStromLiveCard);
 if(!customElements.get('flatwhite-warmup-card'))customElements.define('flatwhite-warmup-card',FlatwhiteWarmupCard);
+if(!customElements.get('flatwhite-health-card'))customElements.define('flatwhite-health-card',FlatwhiteHealthCard);
 if(!customElements.get('flatwhite-agenda-card'))customElements.define('flatwhite-agenda-card',FlatwhiteAgendaCard);
 if(!customElements.get('flatwhite-embed-card'))customElements.define('flatwhite-embed-card',FlatwhiteEmbedCard);
 if(!customElements.get('flatwhite-spotify-card'))customElements.define('flatwhite-spotify-card',FlatwhiteSpotifyCard);
@@ -52,3 +54,4 @@ if(!registry.some((c:any)=>c.type==='flatwhite-energy-card'))registry.push({type
 if(!registry.some((c:any)=>c.type==='flatwhite-camera-card'))registry.push({type:'flatwhite-camera-card',name:'Kamera',description:'Ruhiges Livebild; bei Tapo-Kameras auch Privatmodus, Schwenken / Neigen, gespeicherte Positionen und Erkennung.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-weather-card'))registry.push({type:'flatwhite-weather-card',name:'Wetter',description:'Jetzt, die nächsten Stunden und die Woche als Temperaturbalken.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-home-card'))registry.push({type:'flatwhite-home-card',name:'Flatwhite Home',description:'Ein persönliches Home-Assistant-Dashboard mit Räumen, Licht, Heizung, Musik und mehr.',preview:false});
+if(!registry.some((c:any)=>c.type==='flatwhite-health-card'))registry.push({type:'flatwhite-health-card',name:'Systemstatus',description:'Antwortet alles? Schwache Batterien, wartende Updates und das letzte Backup auf einen Blick.',preview:false});

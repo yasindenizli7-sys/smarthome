@@ -1,9 +1,10 @@
 import { el, icon, moreInfo, setText, setAttr, setStyleProp, loadPrefs, savePrefs } from './types';
 import { ExtraCard } from './extras';
 import { samplesFrom, pushSample, resample, type Sample } from './strom-live-data';
-import { HOUR, WINDOWS, valueAt, riseIn, riseStart, ratePerHour, etaMinutes, trendOf, TREND, signed, degree, duration, clock, sharedScale, type Trend } from './warmup-data';
+import { HOUR, KEEP, WINDOWS, valueAt, riseIn, riseStart, ratePerHour, etaMinutes, trendOf, TREND, signed, degree, duration, clock, pace, sharedScale, lastHeatUp, airings, airingNow, type Trend, type Airing } from './warmup-data';
 
-/* Flatwhite DE: „Aufheizen“ – wie schnell jeder Raum warm wird: Anstieg der letzten Stunde, Verlauf und geschätzte Zeit bis zum Ziel. */
+/* Flatwhite DE: „Aufheizen“ – wie schnell jeder Raum warm wird: Anstieg der letzten Stunde, Verlauf, geschätzte Zeit bis zum Ziel,
+   Lüften (schneller Temperatursturz) und ein Rückblick auf das letzte Aufheizen. */
 
 export interface WarmupRoom {
   name: string;
@@ -19,14 +20,13 @@ export interface WarmupConfig {
   title?: string;
   icon?: string;
   rooms: WarmupRoom[];
-  /** Zeitfenster der Kurve beim ersten Öffnen: 1, 3, 6 oder 12 Stunden (Standard 3) */
+  /** Zeitfenster der Kurve beim ersten Öffnen: 1, 3, 6, 12 oder 24 Stunden (Standard 3) */
   hours?: number;
   /** Heizzeit der Therme (binary_sensor): bei „off“ steht im Kopf, dass sie Pause hat */
   schedule?: string;
 }
 
 const num = (v: unknown) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined;
-const KEEP = 12 * HOUR + 30 * 60000;
 const POINTS = 96;
 const RELOAD_MS = 30 * 60000;
 const PREFS = 'flatwhite-warmup';
@@ -36,8 +36,10 @@ const trimDeg = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDig
 type Row = {
   room: WarmupRoom; btn: HTMLButtonElement; now: HTMLElement; trend: HTMLElement; rise: HTMLElement; goal: HTMLElement;
   plot: HTMLElement; line: SVGPathElement; area: SVGPathElement; head: HTMLElement; guide: HTMLElement; target: HTMLElement; targetLabel: HTMLElement;
-  top: HTMLElement; bottom: HTMLElement; start: HTMLElement; foot: HTMLElement;
+  top: HTMLElement; bottom: HTMLElement; start: HTMLElement; foot: HTMLElement; airs: HTMLElement; recap: HTMLElement;
 };
+/** Tag vor der Uhrzeit, wenn es nicht heute war: „gestern 21:40“. */
+const when = (t: number, now: number) => new Date(t).toDateString() === new Date(now).toDateString() ? clock(t) : `gestern ${clock(t)}`;
 
 export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
   private rows: Row[] = [];
@@ -122,7 +124,9 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       svg.append(defs, area, line);
       const target = el('i', 'wu-target'); const targetLabel = el('span', 'wu-target-label'); target.append(targetLabel);
       const headDot = el('i', 'wu-head'); const guide = el('i', 'wu-guide');
-      plot.append(target, svg, guide, headDot);
+      // Lüften: helle Bänder, wo die Temperatur gestürzt ist
+      const airs = el('div', 'wu-airs');
+      plot.append(airs, target, svg, guide, headDot);
       const scale = el('div', 'wu-scale'); const sTop = el('span'); const sBottom = el('span'); scale.append(sTop, sBottom);
       const axis = el('div', 'wu-axis'); const start = el('span'); axis.append(start, el('span', '', 'jetzt'));
       chart.append(plot, scale, axis);
@@ -139,12 +143,13 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       plot.addEventListener('click', e => e.stopPropagation());
 
       const foot = el('p', 'wu-foot');
-      info.append(top, mid, chart, foot);
+      const recap = el('p', 'wu-recap');
+      info.append(top, mid, chart, foot, recap);
       btn.append(ic, info);
       list.append(btn);
-      return { room, btn, now, trend, rise, goal, plot, line, area, head: headDot, guide, target, targetLabel, top: sTop, bottom: sBottom, start, foot };
+      return { room, btn, now, trend, rise, goal, plot, line, area, head: headDot, guide, target, targetLabel, top: sTop, bottom: sBottom, start, foot, airs, recap };
     });
-    const note = el('p', 'bal-hint wu-note', 'Anstieg = Temperatur jetzt minus vor einer Stunde. Die Zielzeit gilt bei gleichem Tempo; kurz vor dem Ziel wird es meist langsamer.');
+    const note = el('p', 'bal-hint wu-note', 'Anstieg = Temperatur jetzt minus vor einer Stunde. Die Zielzeit gilt bei gleichem Tempo; kurz vor dem Ziel wird es meist langsamer. Fällt es in einer halben Stunde um ein Grad oder mehr, war meist ein Fenster offen (helles Band in der Kurve).');
     card.append(head, tabs, list, note);
   }
 
@@ -196,14 +201,16 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       const cur = valueAt(s, now) ?? (r.room.temperature ? this.n(r.room.temperature) : num(c?.attributes.current_temperature));
       const goal = num(c?.attributes.temperature);
       const rise = riseIn(s, now, HOUR);
-      const trend: Trend = trendOf(cur, goal, rise);
+      const airs = airings(s, now - KEEP, now);
+      const airing = airingNow(airs, cur, now);
+      const trend: Trend = trendOf(cur, goal, rise, !!airing);
       const values = resample(s, from, now, POINTS);
-      return { r, s, cur, goal, rise, trend, values, known: values.filter((v): v is number => v !== undefined) };
+      return { r, s, cur, goal, rise, trend, airs, airing, values, known: values.filter((v): v is number => v !== undefined) };
     });
     const scales = sharedScale(facts.map(f => ({ values: f.cur === undefined ? f.known : [...f.known, f.cur], goal: f.goal })));
 
     facts.forEach((f, i) => {
-      const { r, s, cur, goal, rise, trend } = f;
+      const { r, s, cur, goal, rise, trend, airing } = f;
       r.btn.dataset.t = trend;
       setText(r.now, degree(cur));
       setText(r.trend, TREND[trend]);
@@ -233,6 +240,7 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       setText(r.top, sc ? trimDeg(sc.top - 0.5) : '');
       setText(r.bottom, sc ? trimDeg(sc.bottom) : '');
       setText(r.start, clock(from));
+      this.drawAirings(r.airs, f.airs, from, now);
 
       /* Zeile darunter: seit wann, bis wann – oder der Wert unter dem Finger */
       const h = this.hover?.i === i ? this.hover : undefined;
@@ -240,12 +248,22 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       if (h) {
         setStyleProp(r.guide, '--x', `${(h.frac * 100).toFixed(1)}%`);
         const t = from + h.frac * (now - from);
-        setText(r.foot, `${clock(t)} Uhr · ${degree(valueAt(s, t))}`);
+        const aired = f.airs.some(a => t >= a.start && t <= a.end + 10 * 60000);
+        setText(r.foot, `${clock(t)} Uhr · ${degree(valueAt(s, t))}${aired ? ' · gelüftet' : ''}`);
         r.foot.classList.add('reading');
         return;
       }
       r.foot.classList.remove('reading');
+      const back = lastHeatUp(s, now);
+      setText(r.recap, back ? `Zuletzt aufgeheizt ${when(back.start, now)}–${clock(back.end)}: ${degree(back.from)} → ${degree(back.to)}, Ø ${pace(back.perHour)}` : '');
+      r.recap.hidden = !back;
       const parts: string[] = [];
+      if (airing && cur !== undefined) {
+        parts.push(`${signed(cur - airing.peak)} seit ${clock(airing.start)}`);
+        parts.push('Thermostat schließt dann das Ventil');
+        setText(r.foot, parts.join(' · '));
+        return;
+      }
       const start = cur !== undefined ? riseStart(s, now) : undefined;
       if (start && cur !== undefined && cur - start.w >= 0.3 && now - start.t >= 10 * 60000) parts.push(`seit ${clock(start.t)} ${signed(cur - start.w)}`);
       const eta = trend === 'rising' ? etaMinutes(cur, goal, ratePerHour(s, now)) : undefined;
@@ -258,14 +276,30 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
 
     const paused = !!this.config.schedule && this.e(this.config.schedule)?.state === 'off';
     const rising = facts.filter(f => f.trend === 'rising' && f.rise !== undefined).sort((a, b) => b.rise! - a.rise!);
+    const airing = facts.filter(f => f.trend === 'airing');
     let status: string;
-    if (this.failed && facts.every(f => f.rise === undefined)) status = 'Verlauf nicht erreichbar · zeigt ab jetzt';
+    if (airing.length) status = `${airing.map(f => f.r.room.name).join(' · ')}: Fenster offen? Die Temperatur fällt schnell`;
+    else if (this.failed && facts.every(f => f.rise === undefined)) status = 'Verlauf nicht erreichbar · zeigt ab jetzt';
     else if (!this.loadedAt || (this.loading && facts.every(f => !f.s.length))) status = 'Lade Verlauf …';
     else if (rising.length) status = `${rising.map(f => `${f.r.room.name} ${signed(f.rise)}`).join(' · ')} in der letzten Stunde`;
     else if (facts.every(f => f.trend === 'reached')) status = 'Alle Räume sind am Ziel';
     else if (paused) status = 'Heizpause der Therme · die Räume kühlen langsam ab';
     else status = 'Gerade heizt kein Raum spürbar auf';
     setText(this.status!, status);
-    this.card.dataset.state = rising.length ? 'rising' : paused ? 'pause' : 'calm';
+    this.card.dataset.state = airing.length ? 'airing' : rising.length ? 'rising' : paused ? 'pause' : 'calm';
+  }
+
+  /** Helle Bänder in der Kurve, wo gelüftet wurde; nur die im sichtbaren Zeitraum. */
+  private drawAirings(box: HTMLElement, list: Airing[], from: number, now: number) {
+    const span = now - from;
+    const shown = list.filter(a => a.end >= from && a.start <= now);
+    while (box.children.length > shown.length) box.lastElementChild!.remove();
+    shown.forEach((a, k) => {
+      let band = box.children[k] as HTMLElement | undefined;
+      if (!band) { band = el('i', 'wu-air'); box.append(band); }
+      const l = Math.max(0, (a.start - from) / span), rr = Math.min(1, (a.end - from) / span);
+      setStyleProp(band, '--l', `${(l * 100).toFixed(2)}%`);
+      setStyleProp(band, '--w', `${(Math.max(0.012, rr - l) * 100).toFixed(2)}%`);
+    });
   }
 }

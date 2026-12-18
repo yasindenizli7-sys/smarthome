@@ -8,6 +8,8 @@ Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) 
 - **Eingangs-Karte** (`doors:`): Kamerabild, letzte Klingel und *Tür öffnen*, das zur Sicherheit zweimal angetippt werden muss
 - **Geräte-Karte** (`appliances:`): Leistung, Läuft/Ruht, Monatsverbrauch mit Kosten und *Haus heute* (Tagesverbrauch seit 0 Uhr)
 - **Steuerungs-Karte** (`controls:`): Schalter, +/−-Regler und Auswahlen pro Raum, wichtige Schalter mit Doppeltipp (`confirm: true`)
+- **Aufheizen** (`warmup:`): Anstieg der letzten Stunde je Raum, Verlauf über 1–24 h mit Ziel, geschätzte Zielzeit, *Fenster offen?* bei schnellem Temperatursturz (helles Band in der Kurve) und ein Rückblick auf das letzte Aufheizen mit Dauer und °C pro Stunde
+- **Systemstatus** (`health:`): prüft alle Entitäten des Dashboards auf Erreichbarkeit, zeigt schwache Batterien, wartende Updates, das letzte Backup und Einträge, die es in HA nicht mehr gibt; bei echten Problemen bekommt der Raum in der Leiste einen roten Punkt
 - „Gerade los“ zeigt auch *Es klingelt* und *Boiler heizt*
 
 ## Installation über HACS
@@ -96,7 +98,19 @@ warmup:                # Aufheizen: Anstieg der letzten Stunde, Verlauf mit Ziel
       temperature: sensor.wohnzimmer_temperatur   # Verlauf kommt aus der HA-Historie
       climate: climate.wohnzimmer                 # Ziel
       valve: sensor.wohnzimmer_ventil             # optional
+health:                # Systemstatus: prüft automatisch alle Entitäten, die im Dashboard vorkommen
+  room: system
+  wide: true
+  backup: sensor.backup_last_successful_automatic_backup       # optional
+  next_backup: sensor.backup_next_scheduled_automatic_backup   # optional
+  backup_hours: 72     # ab wann das Backup als zu alt gilt
+  low: 20              # Batterie unter 20 % = schwach
+  exclude: [switch.weihnachtsbaum]   # absichtlich oft aus: nie als Problem zählen
+  names:               # eigene Namen, z. B. für Batterien
+    sensor.jackery_soc: Jackery
 ```
+
+Der Systemstatus lässt Handys, Laptops und in HA ausgeblendete Batterien weg; „unknown“ (z. B. ein nie gedrückter Knopf) zählt nicht als Fehler, nur „unavailable“.
 
 Die Termine gibt es auch als eigene Karte (`type: custom:flatwhite-agenda-card` mit denselben Optionen). Für iCloud empfiehlt sich die CalDAV-Integration mit einem app-spezifischen Passwort (`https://caldav.icloud.com`): sie braucht keine Zwei-Faktor-Bestätigung.
 

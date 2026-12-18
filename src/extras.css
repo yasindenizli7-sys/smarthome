@@ -247,8 +247,58 @@ button.bal-cv:active { transform: scale(.97); }
 .wu-foot { margin: 0; font-size: 12px; font-weight: 550; color: var(--muted); line-height: 1.4; min-height: 1.4em; font-variant-numeric: tabular-nums; }
 .wu-foot.reading { color: var(--fg); font-weight: 650; }
 .wu-note { font-size: 12px; }
+/* Lüften: helles kühles Band, wo die Temperatur gestürzt ist; „Fenster offen?“ in Kühl-Blau */
+.wu[data-t="airing"] { --c: var(--cool); }
+.wu[data-t="airing"] .bal-dot { animation: pulse 1.2s ease-in-out infinite; }
+.warmup[data-state="airing"] .badge { background: color-mix(in srgb, var(--cool) 18%, var(--well)); }
+.warmup[data-state="airing"] .badge ha-icon { color: var(--cool); }
+.wu-airs { position: absolute; inset: 0; pointer-events: none; }
+.wu-air { position: absolute; top: -4px; bottom: 0; left: var(--l); width: var(--w); min-width: 3px; border-radius: 4px 4px 0 0; font-style: normal;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--cool) 30%, transparent), color-mix(in srgb, var(--cool) 6%, transparent)); }
+.wu-recap { margin: -2px 0 0; font-size: 11.5px; font-weight: 550; color: var(--muted); line-height: 1.4; font-variant-numeric: tabular-nums; opacity: .85; }
+.wu-recap[hidden] { display: none; }
 
-/* Spotify-Player */
+/* Systemstatus: Erreichbarkeit, Batterien, Updates, Backup */
+.health { --bad: #ff453a; --warm: #ff9f0a; }
+.health.dark { --bad: #ff6961; --warm: #ffb340; }
+.health .badge ha-icon { color: var(--ok); transition: color .3s ease; }
+.health[data-state="warn"] .badge ha-icon { color: var(--warm); }
+.health[data-state="bad"] .badge ha-icon { color: var(--bad); }
+.health[data-state="bad"] .badge { background: color-mix(in srgb, var(--bad) 16%, var(--well)); }
+.hl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.hl-tile { --c: var(--ok); display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--well); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .15s ease; }
+.hl-tile:active { transform: scale(.98); }
+.hl-tile[hidden] { display: none; }
+.hl-tile[data-s="warn"] { --c: var(--warm); }
+.hl-tile[data-s="bad"] { --c: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--well)); }
+.hl-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.hl-label ha-icon { --mdc-icon-size: 16px; color: var(--c); }
+.hl-value { font-size: 22px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.hl-sub { font-size: 12px; font-weight: 550; color: var(--muted); max-width: 100%; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.hl-issues { display: flex; flex-direction: column; gap: 6px; }
+.hl-issues[hidden], .hl-batteries[hidden] { display: none; }
+.hl-issue { --c: var(--warm); display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 10px 12px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--c) 9%, var(--well)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hl-issue[data-s="bad"] { --c: var(--bad); }
+.hl-issue:disabled { cursor: default; opacity: 1; }
+.hl-issue > ha-icon { --mdc-icon-size: 20px; color: var(--muted); flex: none; }
+.hl-issue:disabled > ha-icon { visibility: hidden; }
+.hl-icon { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 18%, var(--raised)); }
+.hl-icon ha-icon { --mdc-icon-size: 19px; color: var(--c); }
+.hl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hl-title { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-detail { font-size: 12px; font-weight: 550; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hl-heading { margin: 0 0 6px; font-size: 13px; font-weight: 650; color: var(--muted); letter-spacing: .01em; }
+.hl-blist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 22px; }
+.hl-bat { --c: var(--ok); display: grid; grid-template-columns: minmax(0, 1fr) 64px 48px; align-items: center; gap: 10px; padding: 7px 2px; border: 0; border-bottom: 1px solid var(--track); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hl-bat[data-s="warn"] { --c: var(--warm); }
+.hl-bat[data-s="bad"] { --c: var(--bad); }
+.hl-bname { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-bar { position: relative; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.hl-bar i { position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 3px; background: var(--c); }
+.hl-bval { font-size: 12.5px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.hl-bat[data-s="bad"] .hl-bval { color: var(--bad); }
+
+
 .spotify .badge ha-icon { color: #1db954; }
 .sp-player { --sp-green: #1db954; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 26px; background: var(--well); box-shadow: inset 0 0 0 1px var(--rim-low, transparent); }
 .sp-player::before { content: ''; position: absolute; inset: -40px; z-index: -1; background: var(--sp-art) center/cover no-repeat; filter: blur(42px) saturate(1.5); opacity: .55; transform: scale(1.1); transition: opacity .6s ease; }

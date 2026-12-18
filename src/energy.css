@@ -179,3 +179,10 @@ h2 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
   .view { padding: 0 10px; }
   .step { width: 32px; height: 32px; }
 }
+/* Sehr schmale Handys (320 px): „Tag · Woche · Monat“ und die Pfeile passen sonst nicht nebeneinander. */
+@container (max-width: 300px) {
+  .controls { gap: 3px; }
+  .view { padding: 0 7px; font-size: 12.5px; }
+  .step { width: 30px; height: 30px; }
+  .step ha-icon { --mdc-icon-size: 18px; }
+}

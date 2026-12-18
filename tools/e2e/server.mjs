@@ -7,6 +7,8 @@ const placeholder = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height=
 export async function serve() {
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;
+    // Chromium fragt von sich aus nach einem Favicon; ohne Antwort stünde ein 404 in der Konsole.
+    if (path === '/favicon.ico') { res.writeHead(204).end(); return; }
     if (path.startsWith('/api/camera_proxy/') || path.startsWith('/local/')) {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' }); res.end(placeholder); return;
     }

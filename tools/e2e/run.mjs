@@ -55,8 +55,8 @@ async function climateScenario(name, options) {
     const pump = home.locator('[data-entity="climate.kitchen_pump"]');
     await reveal(page, pump);
     assert.equal(await pump.getByRole('button', {name:'Auto'}).getAttribute('aria-pressed'), 'true');
-    const heatUp = 'button[aria-label="Raise Heat pump heating target"]';
-    const coolDown = 'button[aria-label="Lower Heat pump cooling target"]';
+    const heatUp = 'button[aria-label="Heat pump Heizziel erhöhen"]';
+    const coolDown = 'button[aria-label="Heat pump Kühlziel senken"]';
     assert(await pump.locator(heatUp).isVisible());
     assert(await pump.locator(coolDown).isVisible());
     // Exercise two taps in the same debounce window regardless of runner speed.
@@ -76,12 +76,13 @@ async function climateScenario(name, options) {
     // Navigate in the same frame as the taps, before the debounce can elapse.
     await page.evaluate(() => {
       const root = harness.card.shadowRoot;
-      const raise = root.querySelector('[data-entity="climate.living_ac"] button[aria-label="Raise AC temperature"]');
+      const raise = root.querySelector('[data-entity="climate.living_ac"] button[aria-label="AC Temperatur erhöhen"]');
       raise.click();
       raise.click();
       [...root.querySelectorAll('.dock button')].find(button => button.textContent.includes('Living room')).click();
     });
-    await text(ac.locator('.climate-target-value').first(), '23°');
+    // Auf der Raumseite steht in Flatwhite DE der große Thermostat-Regler statt der Kachel.
+    await text(ac.locator('.thermo-target'), '23');
     const singleCall = await poll(
       async () => (await callLog(page)).filter(call => call.service === 'set_temperature'),
       calls => calls.length > 0, 'Expected the setpoint after room navigation',
@@ -89,8 +90,9 @@ async function climateScenario(name, options) {
     assert.deepEqual(singleCall, [{domain:'climate', service:'set_temperature', data:{
       entity_id:'climate.living_ac', temperature:23,
     }}]);
+    await home.locator('.nav-item').filter({hasText:'Übersicht'}).click();
     await reveal(page, ac);
-    await ac.getByRole('button', {name:'Turn AC off'}).click();
+    await ac.getByRole('button', {name:'AC ausschalten'}).click();
     await poll(async () => (await callLog(page)).find(call => call.service === 'set_hvac_mode'),
       Boolean, 'Expected power to fall back to HVAC off');
     assert.deepEqual((await callLog(page)).at(-1).data, {entity_id:'climate.living_ac', hvac_mode:'off'});
@@ -157,22 +159,22 @@ async function functional(name, options) {
   // Real browser clicks traverse both shadow roots; the service recorder is our HA boundary.
   const actions = car.locator('.action');
   await actions.nth(1).click();
-  await text(actions.nth(1), 'Sending');
+  await text(actions.nth(1), 'Sende…');
   await fleet.getByRole('tab', {name:'e-208',exact:true}).click();
   assert.equal(await car.locator('.action.busy').count(), 0);
   await text(car.locator('.level'), '15');
   await fleet.getByRole('tab', {name:'Family car',exact:true}).click();
-  await text(actions.nth(1), 'Climate on');
+  await text(actions.nth(1), 'Klima an');
   assert.deepEqual(await callLog(page), [{ domain: 'button', service: 'press', data: { entity_id: 'button.vr4_klima_start' } }]);
   await clear(page);
   await actions.nth(0).click();
-  await text(actions.nth(0), 'Confirm');
-  assert.equal(await actions.nth(0).getAttribute('aria-label'), 'Tap again to unlock');
+  await text(actions.nth(0), 'Bestätigen');
+  assert.equal(await actions.nth(0).getAttribute('aria-label'), 'Nochmal tippen: entriegeln');
   assert.deepEqual(await callLog(page), []);
   await actions.nth(0).click();
-  await text(actions.nth(0), 'Unlocked');
+  await text(actions.nth(0), 'Entriegelt');
   await actions.nth(2).click();
-  await text(actions.nth(2), 'Charging');
+  await text(actions.nth(2), 'Lädt');
   await actions.nth(3).click();
   await poll(() => page.evaluate(() => harness.states['binary_sensor.vr4_ladelimit'].state), s => s === 'off', 'Charge limit acknowledgement');
   assert.deepEqual((await callLog(page)).map(c => c.data.entity_id), ['button.vr4_entriegeln', 'button.vr4_laden_start', 'button.vr4_limit_aus']);
@@ -183,7 +185,7 @@ async function functional(name, options) {
   await count(car, 0);
   await home.locator('.nav-item').filter({ hasText: 'Kitchen' }).click();
   await text(car.locator('h2'), 'Family car');
-  await home.locator('.nav-item').filter({ hasText: 'Overview' }).click();
+  await home.locator('.nav-item').filter({ hasText: 'Übersicht' }).click();
   await configure(page, { lights_grouping: 'room', car: { device: 'car1' } });
   await text(car.locator('h2'), 'e-208');
   await text(car.locator('.level'), '15');
@@ -205,15 +207,15 @@ async function functional(name, options) {
   await poll(() => camera.locator('.snapshot').evaluate(img => img.complete && img.naturalWidth > 0), Boolean, 'Camera placeholder loads');
   await screenshot(camera, `${name}-camera`);
   await clear(page);
-  await camera.getByRole('button', { name: 'Pan left', exact: true }).click();
+  await camera.getByRole('button', { name: 'Nach links', exact: true }).click();
   await camera.locator('select').selectOption('Shed');
   assert.deepEqual((await callLog(page)).map(c => c.data), [{ entity_id: 'button.garden_move_left' }, { entity_id: 'select.garden_move_to_preset', option: 'Shed' }]);
-  await camera.getByRole('radio', { name: 'Off', exact: true }).click();
+  await camera.getByRole('radio', { name: 'Aus', exact: true }).click();
   await poll(() => page.evaluate(() => harness.states['select.garden_motion_detection'].state), s => s === 'off', 'Detection turns off');
-  await camera.getByRole('radio', { name: 'Both', exact: true }).click();
+  await camera.getByRole('radio', { name: 'Beide', exact: true }).click();
   await poll(() => page.evaluate(() => ['person', 'pet', 'motion'].map(k => harness.states[`select.garden_${k}_detection`].state)), s => JSON.stringify(s) === JSON.stringify(['high', 'low', 'normal']), 'Sensitivities restored');
   await camera.locator('.privacy').click();
-  await text(camera.locator('.status'), 'Privacy mode on');
+  await text(camera.locator('.status'), 'Privatmodus an');
   await count(camera.locator('.snapshot'), 0);
   assert.equal(await camera.locator('.move-left').isDisabled(), true);
   await screenshot(camera, `${name}-privacy`);
@@ -225,7 +227,7 @@ async function functional(name, options) {
   await camera.locator('.move-left').click();
   await camera.locator('.error').waitFor({ state: 'hidden' });
   await page.evaluate(() => harness.patch('binary_sensor.garden_person_detection', 'on'));
-  await text(camera.locator('.status'), 'Person detected');
+  await text(camera.locator('.status'), 'Person erkannt');
   await page.evaluate(() => harness.patch('camera.garden_hd_stream', 'unavailable'));
   await text(camera.locator('.status'), 'Offline');
   assert.equal(await camera.locator('.privacy').isDisabled(), true);
@@ -251,7 +253,7 @@ async function energyScenario(name, options) {
   await energy.waitFor(); await reveal(page,energy);
   await text(energy.locator('.flow-home .flow-value'),'500 W');
   assert.equal(await energy.locator('.controls').evaluate(e=>{const box=e.getBoundingClientRect();return [...e.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1;});}),true,'All period controls fit inside the card');
-  await text(energy.locator('.flow-battery .flow-direction'),'Charging · 64%');
+  await text(energy.locator('.flow-battery .flow-direction'),'Lädt · 64%');
   await page.evaluate(()=>{harness.patch('sensor.grid_power','200');harness.patch('sensor.wallbox_power','1000');});
   await poll(()=>energy.locator('.energy-flow').evaluate(e=>e.classList.contains('flow-visible')),Boolean,'Flow enters viewport');
   assert.equal(await energy.locator('.flow-line.battery').evaluate(e=>getComputedStyle(e).animationDirection),'reverse','Charging motion flows away from home');
@@ -260,32 +262,32 @@ async function energyScenario(name, options) {
   await page.evaluate(()=>harness.patch('sensor.grid_power','-200'));
   assert.equal(await energy.locator('.flow-line.solarBattery').getAttribute('hidden'),null,'Solar directly charges battery with no grid import');
   await poll(()=>energy.locator('.flow-totals dd').count(),n=>n===8,'Source totals load');
-  await text(home.locator('[data-key="energy-export"]'),'Exporting to the grid');
+  await text(home.locator('[data-key="energy-export"]'),'Speist ins Netz ein');
   await screenshot(energy,`${name}-energy-day`);
-  for(const period of ['Week','Month']) {
+  for(const period of ['Woche','Monat']) {
     await energy.getByRole('button',{name:period,exact:true}).click();
     await energy.locator('.energy[data-loading]').waitFor({state:'hidden'});
-    await text(energy.locator('.flow-note'),'Device readings');
+    await text(energy.locator('.flow-note'),'Geräte-Messwerte');
     assert((await energy.locator('.flow-totals').textContent()).includes('EV charger'));
   }
   await screenshot(energy,`${name}-energy-month`);
   await page.evaluate(()=>harness.patch('sensor.battery_power','500'));
-  await text(energy.locator('.flow-battery .flow-direction'),'Discharging');
+  await text(energy.locator('.flow-battery .flow-direction'),'Entlädt');
   await text(energy.locator('.flow-home .flow-value'),'1.5 kW');
   await page.evaluate(()=>harness.patch('sensor.solar_power','unavailable'));
-  await text(energy.locator('.flow-home .flow-value'),'Unavailable');
+  await text(energy.locator('.flow-home .flow-value'),'Nicht verfügbar');
   await page.evaluate(()=>harness.failStatistics(true));
-  await energy.getByRole('button',{name:'Earlier',exact:true}).click();
+  await energy.getByRole('button',{name:'Früher',exact:true}).click();
   await text(energy.locator('.flow-note'),'Simulated statistics failure');
   await page.evaluate(()=>harness.failStatistics(false));
   await energy.locator('.energy-flow .retry').click();
-  await text(energy.locator('.flow-note'),'Device readings');
+  await text(energy.locator('.flow-note'),'Geräte-Messwerte');
   await energy.locator('.empty .retry').click();
   await poll(()=>energy.locator('.empty').textContent(),s=>!s.includes('Simulated statistics failure'),'Grid error recovers');
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
   assert.equal(overflow,false); assert.deepEqual(errors,[]);
   await configure(page,{energy:{flow:{solar:'sensor.solar_power'}}});
-  await text(energy.locator('.flow-battery .flow-value'),'Unavailable');
+  await text(energy.locator('.flow-battery .flow-value'),'Nicht verfügbar');
   await text(energy.locator('.flow-battery .flow-direction'),'64%');
   await page.evaluate(() => {
     harness.patch('sensor.grid_power', '400');
@@ -313,7 +315,7 @@ async function energyScenario(name, options) {
   assert.equal(await direct.getAttribute('hidden'), '');
   assert.equal(await battery.getAttribute('marker-start'), 'url(#energy-arrow)');
   await configure(page,{discover:false,energy:{statistic:'sensor.grid_import',flow:{battery_level:'sensor.battery_soc'}}});
-  await text(energy.locator('.flow-battery .flow-value'),'Unavailable');
+  await text(energy.locator('.flow-battery .flow-value'),'Nicht verfügbar');
   await text(energy.locator('.flow-battery .flow-direction'),'64%');
   report.scenarios.push({name:`${name}-energy`,result:'passed',checks:['Energy settings discovery with partial YAML','live signs and units','battery charge source routes','matching period totals including devices','Day/Week/Month','offline/missing readings','statistics error recovery','no horizontal overflow']});
   await context.close();
@@ -334,7 +336,7 @@ async function feedbackScenario(name, options) {
   await group.getByRole('tab',{name:'Driveway camera',exact:true}).click();
   await driveway.locator('.snapshot').waitFor({state:'visible'});
   await count(garden.locator('.snapshot'),0);
-  await clear(page);await driveway.getByRole('button',{name:'Pan left',exact:true}).click();
+  await clear(page);await driveway.getByRole('button',{name:'Nach links',exact:true}).click();
   assert.equal((await callLog(page)).at(-1).data.entity_id,'button.driveway_move_left');
   await screenshot(group,`${name}-camera-tabs`);
   if(options.hasTouch){
@@ -361,7 +363,7 @@ async function feedbackScenario(name, options) {
   await text(group.locator('h2'),'Driveway camera');
   await count(home.locator('flatwhite-camera-card'),1);
   await reveal(page,group);await clear(page);
-  await group.getByRole('button',{name:'Pan left',exact:true}).click();
+  await group.getByRole('button',{name:'Nach links',exact:true}).click();
   assert.equal((await callLog(page)).at(-1).data.entity_id,'button.driveway_move_left','Room page targets only its camera');
   await page.evaluate(()=>harness.reassignArea('camera.driveway_hd_stream','kitchen'));
   await count(home.locator('flatwhite-camera-card'),0);
@@ -369,16 +371,16 @@ async function feedbackScenario(name, options) {
   await text(group.locator('h2'),'Driveway camera');
   await page.evaluate(()=>harness.reassignArea('camera.driveway_hd_stream',undefined));
   await count(home.locator('flatwhite-camera-card'),0);
-  await home.locator('.nav-item').filter({hasText:'Overview'}).click();
+  await home.locator('.nav-item').filter({hasText:'Übersicht'}).click();
   await count(group.locator('h2'),2);
   const energy=home.locator('flatwhite-energy-card');
   await reveal(page,energy);
-  await text(energy.locator('.when'),'Today so far');
-  await energy.getByRole('button',{name:'Earlier',exact:true}).click();
-  await text(energy.locator('.when'),'Yesterday');
-  assert.equal(await energy.getByRole('button',{name:'Later',exact:true}).isEnabled(),true);
-  await energy.getByRole('button',{name:'Later',exact:true}).click();
-  await text(energy.locator('.when'),'Today so far');
+  await text(energy.locator('.when'),'Heute bisher');
+  await energy.getByRole('button',{name:'Früher',exact:true}).click();
+  await text(energy.locator('.when'),'Gestern');
+  assert.equal(await energy.getByRole('button',{name:'Später',exact:true}).isEnabled(),true);
+  await energy.getByRole('button',{name:'Später',exact:true}).click();
+  await text(energy.locator('.when'),'Heute bisher');
   report.scenarios.push({name:`${name}-feedback`,result:'passed',checks:['two cameras discovered','inactive camera snapshot removed','selected camera control isolation','prefix/entity shorthand','grid layout','room camera filtering and isolated controls','today available and yesterday navigable']});
   await context.close();
 }
@@ -389,10 +391,10 @@ async function wallboxScenario(name,options){
   await page.goto(`${server.url}/?extra=1&energy=1&wallbox=1&device=car1&churn=20${bundleQuery}`);
   const home=page.locator('flatwhite-home-card'),fleet=home.locator('flatwhite-tesla-card').first();
   const panels=fleet.locator('flatwhite-tesla-card[role=tabpanel]'),first=panels.nth(0),second=panels.nth(1);
-  await text(first.locator('.wallbox'),'Charging · 10.2 kW (wallbox)');
-  await text(first.locator('.status'),'Last update 15h ago');await text(first.locator('.charge'),'Last reported charging');
+  await text(first.locator('.wallbox'),'Lädt · 10.2 kW (Wallbox)');
+  await text(first.locator('.status'),'Letztes Update vor 15 Std.');await text(first.locator('.charge'),'Zuletzt gemeldet: lädt');
   assert.equal(await first.locator('.level').textContent(),'47');
-  await text(home.locator('[data-key=tesla]'),'Charging');
+  await text(home.locator('[data-key=tesla]'),'Lädt');
   assert.equal(await first.locator('.car').evaluate(e=>e.classList.contains('charging')),true);
   await screenshot(fleet,`${name}-wallbox`);
   await page.evaluate(()=>harness.patch('sensor.wallbox_power','0'));
@@ -403,11 +405,11 @@ async function wallboxScenario(name,options){
   assert.equal(await first.locator('.wallbox').evaluate(e=>e.hidden),true,'Two plugged cars are ambiguous');
   await page.evaluate(()=>harness.patch('binary_sensor.vr3_eingesteckt','off'));
   await fleet.getByRole('tab',{name:'Family car',exact:true}).click();
-  await text(second.locator('.wallbox'),'10.2 kW');await text(second.locator('.status'),'Last update 15h ago');
+  await text(second.locator('.wallbox'),'10.2 kW');await text(second.locator('.status'),'Letztes Update vor 15 Std.');
   await text(home.locator('[data-key=tesla]'),'Family car');
   await reveal(page,fleet);await clear(page);
-  const stop=second.getByRole('button',{name:'Charging',exact:true});await stop.click();
-  await second.getByRole('button',{name:'Tap again to stop charging',exact:true}).click();
+  const stop=second.getByRole('button',{name:'Lädt',exact:true});await stop.click();
+  await second.getByRole('button',{name:'Nochmal tippen: Laden beenden',exact:true}).click();
   assert.equal((await callLog(page)).at(-1).data.entity_id,'button.vr4_laden_stopp');
   await page.evaluate(()=>harness.patch('binary_sensor.vr3_eingesteckt','on'));
   await configure(page,{car:{device:'car1',charger:'sensor.wallbox_power'},energy:{flow:{charger:'sensor.wallbox_power'}}});
@@ -423,7 +425,7 @@ async function privacyOnLoad() {
   await page.goto(`${server.url}/?extra=1&privacy=1&device=car2${bundleQuery}`);
   const camera = page.locator('flatwhite-camera-card');
   await reveal(page, camera);
-  await text(camera.locator('.status'), 'Privacy mode on');
+  await text(camera.locator('.status'), 'Privatmodus an');
   assert.equal(await camera.locator('.snapshot').count(), 0);
   assert.equal(await camera.locator('.move-left').isDisabled(), true);
   report.scenarios.push({ name: 'privacy-on-load', result: 'passed' });

@@ -90,6 +90,8 @@ const calls = [];
 let rejectNext = false;
 const card = document.createElement('flatwhite-home-card');
 const config = params.get('extra') === '1' ? { lights_grouping: 'room' } : {};
+// Flatwhite DE zeigt in der Übersicht kompakte Raumklima-Kacheln; das Szenario prüft die vollen Regler (climate_tiles: full).
+if (params.has('climate')) config.climate_tiles = 'full';
 if (params.has('energy')) config.energy = {flow:{solar:'sensor.solar_power',battery:'sensor.battery_power',charger:'sensor.wallbox_power'}};
 if (params.has('device')) config.car = { device: params.get('device') };
 const hass = {

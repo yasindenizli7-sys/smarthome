@@ -242,7 +242,7 @@ export class ClimateSection {
       });
 
       const targets = [
-        this.stepper(config, 'temperature', 'temperature'),
+        this.stepper(config, 'temperature', 'Temperatur'),
         this.stepper(config, 'target_temp_low', 'Heizziel', 'Heizen auf'),
         this.stepper(config, 'target_temp_high', 'Kühlziel', 'Kühlen auf'),
       ];

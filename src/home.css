@@ -555,6 +555,12 @@ main > :has(+ .dock) { margin-bottom: 30px; }
   .rail, .dock, .media-card, .rooms-card, .light-tile, .glance, .empty-room, .weather-compact, .activity { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
+/* Sparsamer Modus (`effects: reduced`): keine Unschärfe hinter Glas (auch Dock und Leisten), flache Flächen mit einem inneren Rand
+ * statt der mehrlagigen Schatten, die ein schwacher Grafikchip bei jedem Bild neu rastert. */
+:host([effects="reduced"]) * { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:host([effects="reduced"]) .rail, :host([effects="reduced"]) .dock, :host([effects="reduced"]) .media-card, :host([effects="reduced"]) .rooms-card, :host([effects="reduced"]) .light-tile, :host([effects="reduced"]) .glance, :host([effects="reduced"]) .empty-room, :host([effects="reduced"]) .weather-compact, :host([effects="reduced"]) .activity, :host([effects="reduced"]) .thermo, :host([effects="reduced"]) .klima-tile { box-shadow: inset 0 0 0 1px var(--rim-low); }
+:host([effects="reduced"]) .dock > .dock-pill { box-shadow: inset 0 0 0 1px var(--rim-low); }
+
 /* Lensed glass (Chromium; see lens.ts): the backdrop is bent at the rim, so the material can be
  * clearer than the frosted fallback and still read as a solid slab. */
 /* Same density as the frosted fallback: cards scrolling underneath must never read as shapes behind the names. */

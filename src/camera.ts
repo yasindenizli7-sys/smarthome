@@ -104,7 +104,7 @@ export class FlatwhiteCameraCard extends HTMLElement {
   private io?: IntersectionObserver;
   private busy = '';
 
-  static get observedAttributes() { return ['appearance', 'data-finish']; }
+  static get observedAttributes() { return ['appearance', 'data-finish', 'effects']; }
   attributeChangedCallback() { this.applyAppearance(); }
 
   setConfig(config: CameraConfig) {
@@ -150,7 +150,7 @@ export class FlatwhiteCameraCard extends HTMLElement {
   private applyAppearance() {
     const card = this.nodes.card;
     const finish = this.getAttribute('data-finish');
-    for (const child of this.childrenCards) { child.setAttribute('appearance', this.getAttribute('appearance') || 'light'); if (finish) child.setAttribute('data-finish', finish); else child.removeAttribute('data-finish'); }
+    for (const child of this.childrenCards) { child.setAttribute('appearance', this.getAttribute('appearance') || 'light'); child.setAttribute('effects', this.getAttribute('effects') || 'full'); if (finish) child.setAttribute('data-finish', finish); else child.removeAttribute('data-finish'); }
     if (!card) return;
     const dark = this.getAttribute('appearance') === 'dark';
     card.classList.toggle('dark', dark);

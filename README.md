@@ -22,6 +22,12 @@ Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) 
 type: custom:flatwhite-home-card
 backdrop: onyx         # Standard-Look: onyx (schwarz, champagner), stone, coffee oder sky
 telemetry: true        # Messwerte unter der Begrüßung (Leistung, heute, innen, außen, nächster Termin)
+effects: reduced       # optional: matte Flächen ohne Linse, Lichtschein und Einblend-Unschärfe – für schwache Tablets
+daily: https://example.com   # optional: Seite mit latest.webp + history.json für das Tagesbild im Fernseher
+tv_caption: Two of a Kind    # optional: Untertitel unter dem Tagesbild; "" (oder false) blendet ihn aus.
+                             # Fehlt er, gilt der Titel aus history.json/latest.json – sonst keiner.
+include_light_groups: true   # optional: Lichtgruppen mit erkennen (einzelne in „Anpassen“ wieder ausblenden)
+include_hidden_lights: true  # optional: auch in HA ausgeblendete Lichter erkennen
 agenda:                # Termine aus HA-Kalendern, z. B. iCloud über CalDAV
   room: home
   days: 14

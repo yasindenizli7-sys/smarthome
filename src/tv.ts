@@ -16,12 +16,33 @@ export interface TvConfig {
   name?: string;
   /** Site that publishes latest.webp and history.json. */
   daily?: string;
+  /**
+   * Untertitel unter dem Tagesbild. Ein Text benennt die Serie („Two of a
+   * Kind“) und wird mit dem Tagestitel verbunden, wenn die Seite einen meldet;
+   * `false` oder `""` blendet ihn aus. Fehlt er, gilt der Titel aus
+   * history.json / latest.json (`caption`/`title`/`file`) – sonst kein Untertitel.
+   */
+  caption?: string | false;
   /** Screen area inside your tv.webp photo, in % of the photo. */
   screen?: { left: number; top: number; width: number; height: number };
 }
 
 const FAVOURITES: [string, string][] = [['Netflix', 'Netflix'], ['YouTube AdFree', 'YouTube'], ['YouTube', 'YouTube'], ['Prime Video', 'Prime'], ['Disney+', 'Disney+'], ['Apple TV', 'Apple TV'], ['NOW', 'NOW'], ['Fernsehen', 'Fernsehen']];
 const SMALL = new Set(['a', 'an', 'and', 'of', 'the', 'in', 'on', 'at', 'to', 'for', 'with', 'by', 'or']);
+
+/**
+ * Der Untertitel unter dem Tagesbild. Ein eigener Untertitel benennt die Serie
+ * und wird mit dem Tagestitel verbunden; `false`/`""` blendet ihn aus. Ohne
+ * eigenen Untertitel gilt der der Quelle, sonst nur der Tagestitel, sonst
+ * nichts – nie ein fest eingebauter Serienname.
+ */
+export function dailyCaption(configCaption: string | false | undefined, daily?: { caption?: unknown; file?: unknown }): string {
+  if (configCaption === false || configCaption === '') return '';
+  const file = typeof daily?.file === 'string' && daily.file ? dailyTitle(daily.file) : '';
+  const base = typeof configCaption === 'string' && configCaption ? configCaption
+    : typeof daily?.caption === 'string' && daily.caption.trim() ? daily.caption.trim() : '';
+  return base && file ? `${base} · ${file}` : base || file;
+}
 
 /** Same title rule as the daily site: "125-blanket-burritos.webp" → "Blanket Burritos". */
 export function dailyTitle(file: string) {
@@ -36,6 +57,7 @@ export class FlatwhiteTvCard extends HTMLElement {
   private nodes: Record<string, HTMLElement> = {};
   private busy = false;
   private dailyDay = '';
+  private dailyCaptionText = '';
   private setVolume = throttle((v) => void this.call('volume_set', { volume_level: v / 100 }));
 
   static get observedAttributes() { return ['appearance']; }
@@ -160,20 +182,47 @@ export class FlatwhiteTvCard extends HTMLElement {
     void this.loadDaily();
   }
 
-  /** Today's picture and its title. Rechecked when the day changes. */
+  /** Today's picture and its caption. Rechecked when the day changes. */
   private async loadDaily() {
     const day = new Date().toISOString().slice(0, 10);
     if (day === this.dailyDay) return;
-    if (!this.site) { this.nodes.caption.hidden = true; (this.nodes.art as HTMLImageElement).hidden = true; this.dailyDay = day; return; }
     this.dailyDay = day;
+    if (!this.site) { this.dailyCaptionText = ''; this.nodes.caption.hidden = true; (this.nodes.art as HTMLImageElement).hidden = true; return; }
     (this.nodes.art as HTMLImageElement).src = `${this.site}/latest.webp?d=${day}`;
-    this.nodes.caption.textContent = 'Two of a Kind';
-    try {
-      const res = await fetch(`${this.site}/history.json?d=${day}`, { cache: 'no-store' });
-      const days = (await res.json()) as { date: string; file: string }[];
-      const today = days[days.length - 1];
-      if (today?.file) this.nodes.caption.textContent = `Two of a Kind · ${dailyTitle(today.file)}`;
-    } catch { /* the picture still shows; only the title is missing */ }
+    const apply = () => {
+      setText(this.nodes.caption, this.dailyCaptionText);
+      this.nodes.caption.hidden = !this.dailyCaptionText;
+    };
+    this.dailyCaptionText = dailyCaption(this.config.caption);
+    apply();
+    const json = async (url: string): Promise<any> => {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        return res.ok ? await res.json() : undefined;
+      } catch { return undefined; }
+    };
+    const [history, latest] = await Promise.all([
+      json(`${this.site}/history.json?d=${day}`),
+      json(`${this.site}/latest.json?d=${day}`),
+    ]);
+    // Das Bild erscheint auch, wenn keine der Dateien antwortet; nur der Untertitel fehlt dann.
+    let file: string | undefined;
+    let remoteCaption: string | undefined;
+    const fromDaily = (d: any) => {
+      if (!d || typeof d !== 'object') return;
+      if (remoteCaption === undefined && typeof (d.caption ?? d.title) === 'string') remoteCaption = (d.caption ?? d.title).trim() || undefined;
+      if (file === undefined && typeof d.file === 'string' && (!d.date || d.date === day)) file = d.file;
+    };
+    if (Array.isArray(history)) {
+      fromDaily(history.find((d: any) => d?.date === day) ?? history[history.length - 1]);
+    } else {
+      fromDaily(history);
+      const days = Array.isArray(history?.days) ? history.days : [];
+      fromDaily(days.find((d: any) => d?.date === day) ?? days[days.length - 1]);
+    }
+    fromDaily(latest);
+    this.dailyCaptionText = dailyCaption(this.config.caption, { caption: remoteCaption, file });
+    apply();
   }
 
   private async call(service: string, extra: Record<string, unknown> = {}) {

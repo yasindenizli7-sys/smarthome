@@ -24,6 +24,8 @@ export interface WarmupConfig {
   hours?: number;
   /** Heizzeit der Therme (binary_sensor): bei „off“ steht im Kopf, dass sie Pause hat */
   schedule?: string;
+  /** Raum-Soll der Therme (z. B. input_number): Ziele darüber erreicht kein Raum zuverlässig, die Zielzeit rechnet bis dahin */
+  cap?: string;
 }
 
 const num = (v: unknown) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined;
@@ -199,24 +201,27 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       const s = this.samples[i];
       const c = this.e(r.room.climate);
       const cur = valueAt(s, now) ?? (r.room.temperature ? this.n(r.room.temperature) : num(c?.attributes.current_temperature));
-      const goal = num(c?.attributes.temperature);
+      const want = num(c?.attributes.temperature);
+      const cap = this.config.cap ? this.n(this.config.cap) : undefined;
+      const goal = want !== undefined && cap !== undefined ? Math.min(want, cap) : want;
       const rise = riseIn(s, now, HOUR);
       const airs = airings(s, now - KEEP, now);
       const airing = airingNow(airs, cur, now);
       const trend: Trend = trendOf(cur, goal, rise, !!airing);
       const values = resample(s, from, now, POINTS);
-      return { r, s, cur, goal, rise, trend, airs, airing, values, known: values.filter((v): v is number => v !== undefined) };
+      return { r, s, cur, goal, want, rise, trend, airs, airing, values, known: values.filter((v): v is number => v !== undefined) };
     });
     const scales = sharedScale(facts.map(f => ({ values: f.cur === undefined ? f.known : [...f.known, f.cur], goal: f.goal })));
 
     facts.forEach((f, i) => {
-      const { r, s, cur, goal, rise, trend, airing } = f;
+      const { r, s, cur, goal, want, rise, trend, airing } = f;
+      const capped = want !== undefined && goal !== undefined && want > goal + 0.05;
       r.btn.dataset.t = trend;
       setText(r.now, degree(cur));
       setText(r.trend, TREND[trend]);
       setText(r.rise, rise === undefined ? (this.loadedAt && !this.loading ? 'noch kein Verlauf' : '') : `${signed(rise)} in 1 h`);
-      setText(r.goal, goal === undefined ? '' : `Ziel ${degree(goal)}`);
-      setAttr(r.btn, 'aria-label', `${r.room.name}: ${degree(cur)}, ${rise === undefined ? '' : `${signed(rise)} in der letzten Stunde, `}${goal === undefined ? '' : `Ziel ${degree(goal)}, `}${TREND[trend]}`);
+      setText(r.goal, want === undefined ? '' : `Ziel ${degree(want)}`);
+      setAttr(r.btn, 'aria-label', `${r.room.name}: ${degree(cur)}, ${rise === undefined ? '' : `${signed(rise)} in der letzten Stunde, `}${want === undefined ? '' : `Ziel ${degree(want)}${capped ? `, die Therme liefert bis ${degree(goal)}` : ''}, `}${TREND[trend]}`);
 
       /* Kurve */
       const sc = scales[i];
@@ -267,7 +272,7 @@ export class FlatwhiteWarmupCard extends ExtraCard<WarmupConfig> {
       const start = cur !== undefined ? riseStart(s, now) : undefined;
       if (start && cur !== undefined && cur - start.w >= 0.3 && now - start.t >= 10 * 60000) parts.push(`seit ${clock(start.t)} ${signed(cur - start.w)}`);
       const eta = trend === 'rising' ? etaMinutes(cur, goal, ratePerHour(s, now)) : undefined;
-      if (eta !== undefined) parts.push(`Ziel ~${clock(now + eta * 60000)} (in ${duration(eta)})`);
+      if (eta !== undefined) parts.push(`${capped ? `${degree(goal)} (Therme-Soll)` : 'Ziel'} ~${clock(now + eta * 60000)} (in ${duration(eta)})`);
       else if (trend === 'rising' && goal !== undefined && cur !== undefined && goal - cur > 0.15) parts.push('Zielzeit noch offen');
       const valve = this.n(r.room.valve);
       if (valve !== undefined) parts.push(`Ventil ${Math.round(valve)} %`);

@@ -1,6 +1,9 @@
 import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, setStyleProp, valveIssue, type Hass, type Entity } from './types';
 import css from './extras.css' with { type: 'text' };
 import { glass } from './material';
+import { recoveries, assess, live as liveState, lastAiringCost, reachable, SPAN, CAUSE, LONG, type RoomSeries, type Recovery, type Assessment, type Live } from './balance-data';
+import { samplesFrom, pushSample, type Sample } from './strom-live-data';
+import { HOUR, clock as hhmm } from './warmup-data';
 
 /* Flatwhite DE: Karten für Warmwasser-Boiler, Haustür/Klingel und Geräte mit Strommessung. */
 
@@ -206,13 +209,31 @@ export interface DoorConfig {
   ring_photo?: string;
   /** Kamera mit dem gespeicherten Foto der letzten Bewegung */
   motion_photo?: string;
+  /** Standbild alle n Sekunden erneuern, solange die Karte zu sehen ist (Standard 15, 0 = nur beim Öffnen) */
+  refresh?: number;
 }
 export interface DoorsConfig { doors: DoorConfig[]; title?: string; }
 
+type DoorRow = {
+  config: DoorConfig; row: HTMLElement; shot?: HTMLButtonElement; img?: HTMLImageElement; tag?: HTMLElement; when: HTMLElement;
+  open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout>;
+  /** Standbild: wann zuletzt geladen, Fehlversuche, nächster Versuch */
+  still: { ok?: number; fails: number; next: number; busy: boolean };
+  shots: { camera: string; source?: string; img: HTMLImageElement; time: HTMLElement; box: HTMLElement }[];
+};
+/** Wie oft der Takt läuft; Standbilder je Tür nach `refresh`. */
+const DOOR_TICK = 5000;
+/** Live-Bild in der Karte endet von selbst: eine Ring-Live-Sitzung belegt die Kamera und den Akku einer Batterie-Klingel. */
+const DOOR_LIVE_MS = 2 * 60000;
+const ageText = (ms: number) => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} Min.`;
+
 export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
-  private rows: { config: DoorConfig; row: HTMLElement; img?: HTMLImageElement; when: HTMLElement; open?: HTMLButtonElement; label?: HTMLElement; armed: number; timer?: ReturnType<typeof setTimeout>; shots: { camera: string; source?: string; img: HTMLImageElement; time: HTMLElement; box: HTMLElement }[] }[] = [];
-  private imgTick = 0;
+  private rows: DoorRow[] = [];
+  private photoTick = 0;
   private refresh?: ReturnType<typeof setInterval>;
+  private seen = true;
+  private io?: IntersectionObserver;
+  private live?: { row: DoorRow; panel: HTMLElement; note: HTMLElement; until: number; card?: any; timer: ReturnType<typeof setTimeout> };
   setConfig(config: DoorsConfig | DoorConfig[]) {
     const doors = Array.isArray(config) ? config : config?.doors;
     if (!doors?.length) throw new Error('Bitte mindestens eine Tür angeben.');
@@ -220,9 +241,22 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     this.build();
     this.update();
   }
-  connectedCallback() { this.refresh ??= setInterval(() => { this.imgTick++; this.update(); }, 10000); }
-  disconnectedCallback() { if (this.refresh) clearInterval(this.refresh); this.refresh = undefined; for (const r of this.rows) if (r.timer) clearTimeout(r.timer); }
+  connectedCallback() {
+    this.refresh ??= setInterval(() => this.tick(), DOOR_TICK);
+    /* Standbilder nur holen, wenn die Karte zu sehen ist: jedes Bild weckt die Kamera */
+    if (!this.io && typeof IntersectionObserver !== 'undefined') {
+      this.io = new IntersectionObserver(entries => { for (const e of entries) this.seen = e.isIntersecting; if (this.seen) this.tick(); });
+      this.io.observe(this);
+    }
+  }
+  disconnectedCallback() {
+    if (this.refresh) clearInterval(this.refresh); this.refresh = undefined;
+    this.io?.disconnect(); this.io = undefined;
+    for (const r of this.rows) if (r.timer) clearTimeout(r.timer);
+    this.closeLive();
+  }
   private build() {
+    this.closeLive();
     const card = this.frame('doors');
     const head = el('header');
     const glyph = el('div', 'badge'); glyph.append(icon('mdi:doorbell-video'));
@@ -233,19 +267,21 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     this.rows = [];
     for (const d of this.config.doors) {
       const row = el('div', 'door');
-      let img: HTMLImageElement | undefined;
+      const when = el('div', 'door-when');
+      const entry: DoorRow = { config: d, row, when, armed: 0, shots: [], still: { fails: 0, next: 0, busy: false } };
       if (d.camera) {
         const shot = el('button', 'snapshot'); shot.type = 'button'; shot.setAttribute('aria-label', `${d.name} live ansehen`);
-        img = el('img'); img.alt = ''; shot.append(img, empty(), el('span', 'live-tag', 'LIVE'));
-        watchImage(img, shot);
-        shot.addEventListener('click', () => moreInfo(this, d.camera!));
+        const img = el('img'); img.alt = '';
+        const hint = el('span', 'shot-empty live-empty'); hint.append(icon('mdi:play-circle-outline'), el('span', '', 'Live ansehen'));
+        const tag = el('span', 'live-tag'); tag.hidden = true;
+        shot.append(img, hint, tag);
+        shot.addEventListener('click', () => this.toggleLive(entry));
         row.append(shot);
+        entry.shot = shot; entry.img = img; entry.tag = tag;
       }
       const info = el('div', 'door-info');
-      const when = el('div', 'door-when');
       info.append(el('div', 'door-name', d.name), when);
       row.append(info);
-      const entry: (typeof this.rows)[number] = { config: d, row, img, when, armed: 0, shots: [] };
       if (d.open) {
         const b = el('button', 'primary open'); b.type = 'button';
         const label = el('span', '', 'Tür öffnen');
@@ -277,7 +313,99 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     }
     card.append(head, list);
   }
-  private openDoor(r: (typeof this.rows)[number]) {
+  private tick() {
+    this.photoTick++;
+    const now = Date.now();
+    const visible = this.seen && (typeof document === 'undefined' || document.visibilityState !== 'hidden');
+    if (this.live) this.liveNote(this.live, now);
+    for (const r of this.rows) {
+      if (visible && r.shot && this.live?.row !== r && !r.still.busy && now >= r.still.next) this.fetchStill(r);
+      this.showAge(r, now);
+    }
+    if (this.photoTick % 12 === 0) this.update();
+  }
+  /** Neues Standbild im Hintergrund laden und erst tauschen, wenn es da ist: kein Flackern, und bei einem Fehler bleibt das letzte. */
+  private fetchStill(r: DoorRow) {
+    const pic = this.e(r.config.camera)?.attributes.entity_picture as string | undefined;
+    if (!pic || !r.shot) return;
+    const every = Math.max(0, r.config.refresh ?? 15) * 1000;
+    r.still.busy = true;
+    const im = el('img'); im.alt = '';
+    im.addEventListener('load', () => {
+      const now = Date.now();
+      r.still = { ok: now, fails: 0, next: every ? now + every : Infinity, busy: false };
+      r.img?.replaceWith(im); r.img = im;
+      r.shot!.classList.remove('missing');
+      this.showAge(r, now);
+    });
+    im.addEventListener('error', () => {
+      const now = Date.now(), fails = r.still.fails + 1;
+      /* ohne je ein Bild (z. B. Ring ohne Abo liefert keine Standbilder): selten nachfragen, Live geht trotzdem */
+      const wait = r.still.ok ? 60000 : fails >= 2 ? 5 * 60000 : 20000;
+      r.still = { ok: r.still.ok, fails, next: now + wait, busy: false };
+      if (!r.still.ok) r.shot!.classList.add('missing');
+      this.showAge(r, now);
+    });
+    im.src = `${pic}${pic.includes('?') ? '&' : '?'}t=${Date.now()}`;
+  }
+  private showAge(r: DoorRow, now: number) {
+    if (!r.tag) return;
+    const live = this.live?.row === r;
+    const age = r.still.ok === undefined ? undefined : now - r.still.ok;
+    r.tag.hidden = !live && age === undefined;
+    r.tag.classList.toggle('stale', !live && age !== undefined && age > 60000);
+    setText(r.tag, live ? 'LIVE' : age === undefined ? '' : ageText(age));
+    setAttr(r.tag, 'title', live ? 'Live-Bild' : age === undefined ? '' : `Standbild von vor ${ageText(age)}`);
+  }
+  /** Live-Bild direkt in der Karte (Home-Assistant-Kamerastream), endet nach zwei Minuten von selbst. */
+  private async toggleLive(r: DoorRow) {
+    if (this.live?.row === r) { this.closeLive(); return; }
+    this.closeLive();
+    const camera = r.config.camera!;
+    const panel = el('div', 'door-live');
+    const box = el('div', 'door-live-box');
+    const bar = el('div', 'door-live-bar');
+    const more = el('button', 'door-live-btn'); more.type = 'button'; more.append(icon('mdi:arrow-expand'), el('span', '', 'Groß'));
+    more.addEventListener('click', () => moreInfo(this, camera));
+    const close = el('button', 'door-live-btn'); close.type = 'button'; close.append(icon('mdi:close'), el('span', '', 'Schließen'));
+    close.addEventListener('click', () => this.closeLive());
+    const note = el('span', 'door-live-note');
+    bar.append(note, more, close);
+    panel.append(box, bar);
+    r.row.after(panel);
+    const live = { row: r, panel, note, until: Date.now() + DOOR_LIVE_MS, timer: setTimeout(() => this.closeLive(), DOOR_LIVE_MS) } as NonNullable<typeof this.live>;
+    this.liveNote(live, Date.now());
+    this.live = live;
+    r.shot?.classList.add('streaming');
+    this.showAge(r, Date.now());
+    let card: any;
+    try {
+      const helpers = await (window as any).loadCardHelpers?.();
+      card = helpers?.createCardElement?.({ type: 'picture-entity', entity: camera, camera_view: 'live', show_name: false, show_state: false, fit_mode: 'cover', aspect_ratio: '16:9', tap_action: { action: 'more-info' } });
+    } catch { card = undefined; }
+    if (this.live !== live) return;
+    if (!card) { this.closeLive(); moreInfo(this, camera); return; }
+    if (this.data) card.hass = this.data;
+    live.card = card;
+    box.append(card);
+  }
+  /** Restzeit des Live-Bilds: „noch 2 Min.“ … „noch 15 s“ */
+  private liveNote(l: NonNullable<typeof this.live>, now: number) {
+    const rest = Math.max(0, l.until - now);
+    setText(l.note, `Live · noch ${rest > 60000 ? `${Math.ceil(rest / 60000)} Min.` : `${Math.max(5, Math.ceil(rest / 5000) * 5)} s`}`);
+  }
+  private closeLive() {
+    const l = this.live;
+    if (!l) return;
+    this.live = undefined;
+    clearTimeout(l.timer);
+    l.panel.remove();
+    l.row.shot?.classList.remove('streaming');
+    /* danach gleich ein frisches Standbild */
+    l.row.still.next = 0;
+    this.showAge(l.row, Date.now());
+  }
+  private openDoor(r: DoorRow) {
     if (!r.open || !r.config.open) return;
     if (Date.now() - r.armed > CONFIRM_MS) {
       r.armed = Date.now(); r.open.classList.add('armed'); setText(r.label!, 'Nochmal tippen');
@@ -293,17 +421,19 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
   }
   update() {
     if (!this.card || !this.data) return;
+    if (this.live?.card) this.live.card.hass = this.data;
+    const now = Date.now();
     for (const r of this.rows) {
       const cam = this.e(r.config.camera);
-      if (r.img && cam?.attributes.entity_picture) {
-        const src = `${cam.attributes.entity_picture}&t=${this.imgTick}`;
-        if (r.img.getAttribute('src') !== src) r.img.src = src;
-      }
+      /* erstes Standbild gleich, nicht erst beim nächsten Takt */
+      if (r.shot && r.still.ok === undefined && r.still.fails === 0 && !r.still.busy && cam?.attributes.entity_picture && this.live?.row !== r) this.fetchStill(r);
       const ring = this.e(r.config.ring);
       const at = ring ? new Date(ring.entity_id.startsWith('event.') ? ring.state : ring.last_changed || '') : undefined;
-      const ago = at && !Number.isNaN(at.getTime()) ? Date.now() - at.getTime() : undefined;
+      const ago = at && !Number.isNaN(at.getTime()) ? now - at.getTime() : undefined;
       const recent = ago !== undefined && ago < 120000;
       r.row.classList.toggle('ringing', recent);
+      /* beim Klingeln sofort ein frisches Bild */
+      if (recent && r.still.ok !== undefined && at!.getTime() > r.still.ok && !r.still.busy) r.still.next = 0;
       setText(r.when, ago === undefined ? (cam ? 'Kamera bereit' : '') : recent ? 'Klingelt gerade!' : `Zuletzt geklingelt ${relative(at!)}`);
       if (r.open) r.open.disabled = !connected(this.data) || !valid(this.e(r.config.open)?.state);
       for (const p of r.shots) {
@@ -311,8 +441,8 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
         const t = src ? new Date(src.entity_id.startsWith('event.') ? src.state : src.last_changed || '') : undefined;
         const ok = t && !Number.isNaN(t.getTime());
         if (photo?.attributes.entity_picture) {
-          // Neu laden, sobald ein neues Ereignis kam (Foto wird dann neu gespeichert).
-          const url = `${photo.attributes.entity_picture}&v=${ok ? t!.getTime() : 0}-${Math.floor(this.imgTick / 6)}`;
+          // Neu laden, sobald ein neues Ereignis kam (Foto wird dann neu gespeichert), sonst einmal pro Minute.
+          const url = `${photo.attributes.entity_picture}&v=${ok ? t!.getTime() : 0}-${Math.floor(this.photoTick / 12)}`;
           if (p.img.getAttribute('src') !== url) p.img.src = url;
         }
         setText(p.time, p.box.classList.contains('missing') ? 'kein Foto' : ok ? relative(t!) : 'noch keins');
@@ -1017,6 +1147,10 @@ export interface BalanceConfig {
   title?: string; icon?: string; outside?: string; rooms: BalanceRoom[]; curve?: BalanceCurve;
   /** Entität für die Heizzeit der Therme (z. B. binary_sensor): bei „off“ hat sie Heizpause, dann wird nicht bewertet. */
   schedule?: string;
+  /** Verlauf der letzten 48 h auswerten (Lüften, Aufholen, ruhige Heizzeit). Standard: an. */
+  history?: boolean;
+  /** Ziele über dem Raum-Soll der Therme (curve.room) nur bis dahin werten. Standard: an. */
+  cap?: boolean;
 }
 
 /** Vorlauf-Sollwert der Viessmann-Heizkennlinie (Formel aus der Vitotronic-Doku; trifft die Werte im Display). */
@@ -1025,15 +1159,51 @@ export function flowTemp(outside: number, room: number, slope: number, level: nu
   return room + level - slope * d * (1.4347 + 0.021 * d + 247.9e-6 * d * d);
 }
 
-type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'pause' | 'none';
+type Verdict = 'ok' | 'limit' | 'warm' | 'over' | 'cold' | 'heating' | 'recover' | 'airing' | 'pause' | 'none';
 /** Nächste / vorige Voreinstellungsstufe (RA-N: 1–7, dann N = ganz offen). */
 export function presetStep(cur: string | undefined, dir: 1 | -1) {
   const steps = ['1', '2', '3', '4', '5', '6', '7', 'N'];
   const i = cur === undefined ? -1 : steps.indexOf(cur.toUpperCase());
   return i < 0 ? undefined : steps[i + dir];
 }
-const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', pause: 'Heizpause', none: '—' };
-type BalanceRow = { room: BalanceRoom; row: HTMLElement; dot: HTMLElement; verdict: HTMLElement; now: HTMLElement; goal: HTMLElement; fill?: HTMLElement; valve?: HTMLElement };
+const VERDICT: Record<Verdict, string> = { ok: 'Passt', limit: 'Passt · am Limit', warm: 'Zu warm', over: 'Über Ziel', cold: 'Zu kalt', heating: 'Heizt', recover: 'Holt auf', airing: 'Fenster offen?', pause: 'Heizpause', none: '—' };
+type BalanceRow = { room: BalanceRoom; row: HTMLElement; dot: HTMLElement; verdict: HTMLElement; now: HTMLElement; goal: HTMLElement; long: HTMLElement; fill?: HTMLElement; valve?: HTMLElement };
+/** Was der Verlauf über einen Raum sagt. */
+type BalanceFacts = { rec: Recovery[]; a: Assessment; l: Live; cost?: ReturnType<typeof lastAiringCost>; label: string };
+/** Letzte echte Änderung eines Werts im Verlauf (ein Neustart mit gleichem Wert zählt nicht). */
+function lastChange(rows: { s?: string; lu?: number; lc?: number }[] | undefined): number | undefined {
+  let prev: string | undefined, at: number | undefined;
+  for (const r of rows || []) {
+    if (!valid(r.s)) continue;
+    if (prev !== undefined && r.s !== prev) at = (r.lu ?? r.lc ?? 0) * 1000;
+    prev = r.s;
+  }
+  return at;
+}
+/** „48 h“ oder „seit 14:30“ / „seit 17.12.“, je nachdem, ab wann bewertet wird. */
+function sinceLabel(from: number, now: number) {
+  if (now - from >= SPAN - 60000) return '48 h';
+  const d = new Date(from), today = new Date(now);
+  return d.toDateString() === today.toDateString() ? `seit ${hhmm(from)}` : `seit ${d.getDate()}.${d.getMonth() + 1}.`;
+}
+const BAL_RELOAD_MS = 15 * 60000;
+const BAL_KEEP = SPAN + 6 * HOUR;
+const comma1 = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+/** Verlauf mit Attribut (climate: current_temperature / temperature) aus history/history_during_period. */
+function attrSamples(rows: { a?: Record<string, unknown>; lu?: number; lc?: number }[] | undefined, key: string): Sample[] {
+  const out: Sample[] = [];
+  let last: unknown;
+  for (const r of rows || []) {
+    if (r.a) last = r.a[key];
+    const w = num(last), t = (r.lu ?? r.lc ?? NaN) * 1000;
+    if (w !== undefined && Number.isFinite(t)) out.push({ t, w });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+/** An/aus-Verlauf als 1/0. */
+function onOffSamples(rows: { s?: string; lu?: number; lc?: number }[] | undefined): Sample[] {
+  return (rows || []).filter(r => r.s === 'on' || r.s === 'off').map(r => ({ t: (r.lu ?? r.lc ?? 0) * 1000, w: r.s === 'on' ? 1 : 0 })).sort((a, b) => a.t - b.t);
+}
 
 export function judge(cur?: number, goal?: number, valve?: number): Verdict {
   if (cur === undefined || goal === undefined) return 'none';
@@ -1050,7 +1220,19 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
   private hint?: HTMLElement;
   private curve?: { slope: HTMLElement; level: HTMLElement; room: HTMLElement; flow: HTMLElement; changed: HTMLElement };
   private presets: { room: BalanceRoom; value: HTMLElement }[] = [];
+  private series: RoomSeries[] = [];
+  private sched: Sample[] = [];
+  /** wann zuletzt an der Voreinstellung gedreht wurde, je Raum */
+  private presetAt: (number | undefined)[] = [];
+  private facts: (BalanceFacts | undefined)[] = [];
+  private factsAt = 0;
+  private factsCap?: number;
+  private loadedAt = 0;
+  private loading = false;
+  private timer?: ReturnType<typeof setInterval>;
   getCardSize() { return 2 + this.config.rooms.length; }
+  connectedCallback() { this.timer ??= setInterval(() => { this.factsAt = 0; this.update(); }, 60000); }
+  disconnectedCallback() { if (this.timer) clearInterval(this.timer); this.timer = undefined; }
   setConfig(config: BalanceConfig) {
     if (!config?.rooms?.length) throw new Error('Bitte mindestens einen Raum angeben.');
     this.config = { ...config };
@@ -1085,7 +1267,8 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
       const goal = el('span', 'bal-goal');
       mid.append(pill, goal);
       info.append(top, mid);
-      const r: BalanceRow = { room, row, dot, verdict, now, goal };
+      const long = el('div', 'bal-long');
+      const r: BalanceRow = { room, row, dot, verdict, now, goal, long };
       if (room.valve || room.heater) {
         const meter = el('div', 'bal-meter');
         const track = el('div', 'bal-track'); const fill = el('span'); track.append(fill);
@@ -1095,6 +1278,7 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
         info.append(meter);
         r.fill = fill; r.valve = valve;
       }
+      info.append(long);
       row.append(ic, info);
       list.append(row);
       return r;
@@ -1133,27 +1317,128 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
     }
     card.append(this.hint);
   }
+  /** Verlauf der letzten 48 h (plus Vorlauf) laden: Temperatur und Ziel aus dem climate, Ventil, Heizzeit der Therme. */
+  private async load() {
+    if (this.loading || !this.data?.callWS) return;
+    this.loading = true;
+    this.loadedAt = Date.now();
+    const rooms = this.config.rooms;
+    const start_time = new Date(Date.now() - BAL_KEEP).toISOString();
+    const climates = [...new Set(rooms.filter(r => !r.heater && r.climate).map(r => r.climate!))];
+    const plain = [...new Set([...rooms.filter(r => !r.heater).flatMap(r => [r.valve, r.temperature, r.preset]), this.config.schedule].filter((x): x is string => !!x))];
+    try {
+      const [withAttr, simple] = await Promise.all([
+        climates.length ? this.data.callWS({ type: 'history/history_during_period', start_time, entity_ids: climates, minimal_response: false, no_attributes: false, significant_changes_only: false }) : Promise.resolve({} as Record<string, any[]>),
+        plain.length ? this.data.callWS({ type: 'history/history_during_period', start_time, entity_ids: plain, minimal_response: true, no_attributes: true, significant_changes_only: false }) : Promise.resolve({} as Record<string, any[]>),
+      ]);
+      this.series = rooms.map(r => {
+        const rows = r.climate ? withAttr?.[r.climate] : undefined;
+        return {
+          temp: r.temperature ? samplesFrom(simple?.[r.temperature]) : attrSamples(rows, 'current_temperature'),
+          goal: r.target !== undefined ? [{ t: Date.now() - BAL_KEEP, w: r.target }] : attrSamples(rows, 'temperature'),
+          valve: r.valve ? samplesFrom(simple?.[r.valve]) : [],
+        };
+      });
+      this.sched = this.config.schedule ? onOffSamples(simple?.[this.config.schedule]) : [];
+      this.presetAt = rooms.map(r => r.preset ? lastChange(simple?.[r.preset]) : undefined);
+    } catch { /* ohne Verlauf bleibt es bei der Momentaufnahme */ }
+    this.loading = false;
+    this.factsAt = 0;
+    this.update();
+  }
+
+  /** Neue Werte zwischen zwei Ladevorgängen mitschreiben, damit die Auswertung aktuell bleibt. */
+  private record(now: number) {
+    if (!this.series.length) return;
+    const add = (list: Sample[], v: number | undefined) => { if (v !== undefined && list[list.length - 1]?.w !== v) pushSample(list, { t: now, w: v }, BAL_KEEP); };
+    this.config.rooms.forEach((r, i) => {
+      const s = this.series[i]; if (!s || r.heater) return;
+      const c = this.e(r.climate);
+      add(s.temp, r.temperature ? this.n(r.temperature) : num(c?.attributes.current_temperature));
+      if (r.target === undefined) add(s.goal, num(c?.attributes.temperature));
+      if (r.valve) add(s.valve, this.n(r.valve));
+    });
+    const sc = this.config.schedule ? this.e(this.config.schedule)?.state : undefined;
+    if (sc === 'on' || sc === 'off') add(this.sched, sc === 'on' ? 1 : 0);
+  }
+
+  private analyse(now: number, cap?: number) {
+    this.factsAt = now; this.factsCap = cap;
+    const sched = this.config.schedule && this.sched.length ? this.sched : undefined;
+    /* bewertet wird erst ab der letzten Änderung am Abgleich: Heizkurve an der Therme oder Voreinstellung am Ventil */
+    const ch = this.config.curve?.changed ? this.e(this.config.curve.changed)?.state : undefined;
+    const curveAt = valid(ch) ? Date.parse(ch!.replace(' ', 'T')) : NaN;
+    this.facts = this.config.rooms.map((r, i) => {
+      const s = this.series[i];
+      if (r.heater || !s?.temp.length || !s.goal.length) return undefined;
+      const from = Math.max(now - SPAN, Number.isFinite(curveAt) ? curveAt : -Infinity, this.presetAt[i] ?? -Infinity);
+      const rec = recoveries(s, sched, now - BAL_KEEP, now, cap);
+      return { rec, a: assess(s, sched, now, cap, Math.min(SPAN, now - from), rec), l: liveState(s, rec, now, cap), cost: lastAiringCost(rec, now), label: sinceLabel(from, now) };
+    });
+  }
+
   update() {
     if (!this.card) return;
+    const now = Date.now();
+    if (this.config.history !== false && this.data?.callWS && now - this.loadedAt > BAL_RELOAD_MS) void this.load();
+    this.record(now);
     const outside = this.config.outside ? this.e(this.config.outside) : undefined;
     const out = outside ? num(outside.entity_id.startsWith('weather.') ? outside.attributes.temperature : outside.state) : undefined;
     if (this.chip) setText(this.chip, out === undefined ? 'draußen —' : `draußen ${deg(out)}`);
-    const verdicts: { name: string; v: Verdict; valve?: number }[] = [];
+    /* Raum-Soll der Therme: mehr liefert die Heizkurve nicht, darüber wird nicht gewertet */
+    const cap = this.config.cap !== false && this.config.curve?.room ? this.n(this.config.curve.room) : undefined;
+    if (this.series.length && (now - this.factsAt > 60000 || this.factsCap !== cap)) this.analyse(now, cap);
+    type V = { name: string; v: Verdict; valve?: number; goal?: number; reach?: number; f?: BalanceFacts; eta?: number };
+    const verdicts: V[] = [];
     const faults: string[] = [];
     /* Therme im Zeitprogramm aus: Räume kühlen ab, „zu warm“ oder „zu kalt“ sagt dann nichts über den Abgleich */
     const paused = !!this.config.schedule && this.e(this.config.schedule)?.state === 'off';
-    for (const r of this.rows) {
+    this.rows.forEach((r, i) => {
       const c = this.e(r.room.climate);
+      const f = this.facts[i];
       const cur = r.room.temperature ? this.n(r.room.temperature) : num(c?.attributes.current_temperature);
       const goal = r.room.target ?? num(c?.attributes.temperature);
+      const reach = reachable(goal, cap);
       const valve = r.room.valve ? this.n(r.room.valve) : undefined;
       const heaterOn = !!c && valid(c.state) && c.state !== 'off';
-      const v: Verdict = r.room.heater ? (cur === undefined ? 'none' : judge(cur, goal)) : paused ? 'pause' : judge(cur, goal, valve);
-      if (!r.room.heater && !paused) verdicts.push({ name: r.room.name, v, valve });
+      let v: Verdict;
+      if (r.room.heater) v = cur === undefined ? 'none' : judge(cur, goal);
+      else if (paused) v = 'pause';
+      else if (f?.l.airing) v = 'airing';
+      else if (f?.l.recovering && cur !== undefined && reach !== undefined && cur < reach - 0.3) v = 'recover';
+      else {
+        v = judge(cur, reach, valve);
+        /* über dem erreichbaren, aber nicht über dem gewünschten Ziel: passt */
+        if ((v === 'warm' || v === 'over') && cur !== undefined && goal !== undefined && cur < goal + 0.8) v = 'ok';
+        /* fast offenes Ventil unter Ziel ist normales Nachregeln, wenn der Raum in ruhiger Heizzeit sein Ziel sonst hält */
+        if (v === 'cold' && (f?.a.verdict === 'ok' || f?.a.verdict === 'limit')) v = 'heating';
+      }
+      const plateauShort = f?.a.plateau !== undefined && reach !== undefined && f.a.plateau < reach - 0.3 ? f.a.plateau : undefined;
+      const eta = v === 'recover' && plateauShort === undefined ? f?.l.eta : undefined;
+      if (!r.room.heater && !paused) verdicts.push({ name: r.room.name, v, valve, goal, reach, f, eta });
       r.row.dataset.v = v;
       setText(r.now, deg(cur));
       setText(r.goal, goal === undefined ? '' : `Ziel ${deg(goal)}`);
       setText(r.verdict, VERDICT[v]);
+      /* zweite Zeile: was gerade los ist, sonst das Urteil über die ruhige Heizzeit */
+      let long = '';
+      if (!r.room.heater && f && !paused) {
+        const capped = goal !== undefined && reach !== undefined && goal > reach + 0.2 ? ` · Therme bis ${deg(reach)}` : '';
+        if (v === 'airing') long = 'Temperatur fällt schnell – Ventil bleibt zu, bis das Fenster wieder zu ist';
+        else if (v === 'recover') {
+          const rc = f.l.recovering!;
+          const parts = [`${CAUSE[rc.cause][0].toUpperCase()}${CAUSE[rc.cause].slice(1)}${rc.low !== undefined && rc.sure ? ` (war ${deg(rc.low)})` : ''}`];
+          if (f.l.rate !== undefined && f.l.rate > 0.05) parts.push(`+${comma1(f.l.rate)}°/h`);
+          if (eta !== undefined) parts.push(`warm ~${hhmm(now + eta * 60000)}`);
+          else if (plateauShort !== undefined) parts.push(`schafft wohl nur ~${deg(plateauShort)}`);
+          long = parts.join(' · ') + capped;
+        } else if (f.a.verdict !== 'unknown') {
+          const detail = f.a.verdict === 'cold' && f.a.plateau !== undefined ? ` (höchstens ${deg(f.a.plateau)})` : f.a.valve !== undefined && (f.a.verdict === 'ok' || f.a.verdict === 'limit') ? ` · Ventil Ø ${Math.round(f.a.valve)} %` : '';
+          long = `${f.label}: ${LONG[f.a.verdict]}${detail}${capped}`;
+        } else long = `${f.label}: ${LONG.unknown}${capped}`;
+      }
+      setText(r.long, long);
+      r.long.hidden = !long;
       if (r.valve) {
         if (r.room.heater) setText(r.valve, heaterOn ? 'Fußbodenheizung an' : 'Fußbodenheizung aus');
         else {
@@ -1165,28 +1450,79 @@ export class FlatwhiteBalanceCard extends ExtraCard<BalanceConfig> {
         r.valve.classList.toggle('on', r.room.heater ? heaterOn : false);
         r.valve.classList.toggle('fault', !r.room.heater && valve === undefined && !!valveIssue(this.e(r.room.valve)));
       }
-    }
-    const cold = verdicts.filter(x => x.v === 'cold');
-    const warm = verdicts.filter(x => x.v === 'warm');
-    const limit = verdicts.filter(x => x.v === 'limit');
-    const names = (l: { name: string }[]) => l.map(x => x.name).join(', ');
+    });
+    const names = (l: { name: string }[]) => l.length < 2 ? l.map(x => x.name).join('') : `${l.slice(0, -1).map(x => x.name).join(', ')} und ${l[l.length - 1].name}`;
+    const known = verdicts.filter(x => x.f && x.f.a.verdict !== 'unknown');
+    /* Urteil über den Abgleich: aus der ruhigen Heizzeit, wenn es die gibt, sonst aus dem Moment */
+    const longOf = (x: V) => x.f && x.f.a.verdict !== 'unknown' ? x.f.a.verdict : undefined;
+    const cold = verdicts.filter(x => longOf(x) ? longOf(x) === 'cold' : x.v === 'cold');
+    const warm = verdicts.filter(x => longOf(x) ? longOf(x) === 'warm' : x.v === 'warm');
+    const limit = verdicts.filter(x => longOf(x) ? longOf(x) === 'limit' : x.v === 'limit');
+    const slow = verdicts.filter(x => longOf(x) === 'slow');
+    const airing = verdicts.filter(x => x.v === 'airing');
+    const recover = verdicts.filter(x => x.v === 'recover');
+    const heating = verdicts.filter(x => x.v === 'heating');
     const problems = cold.length + warm.length;
-    if (paused) setText(this.statusNode!, 'Heizpause der Therme · keine Bewertung');
-    else setText(this.statusNode!, problems === 0 ? (limit.length ? `Alles warm · ${names(limit)} am Limit` : 'Alle Räume warm genug') : `${problems} ${problems === 1 ? 'Raum braucht' : 'Räume brauchen'} Aufmerksamkeit`);
-    this.card.dataset.state = paused ? 'pause' : cold.length ? 'cold' : warm.length ? 'warm' : 'ok';
-    let tip: string;
+    const verb = (l: unknown[], one: string, many: string) => l.length === 1 ? one : many;
+    let status: string;
+    if (paused) status = 'Heizpause der Therme · keine Bewertung';
+    else if (airing.length) status = `Fenster offen? ${names(airing)} ${verb(airing, 'kühlt', 'kühlen')} schnell ab`;
+    else if (recover.length) {
+      const causes = recover.map(x => x.f!.l.recovering!.cause);
+      const cause = causes.includes('airing') ? 'airing' : causes.includes('raised') ? 'raised' : 'start';
+      const etas = recover.map(x => x.eta).filter((m): m is number => m !== undefined);
+      const all = etas.length === recover.length ? Math.max(...etas) : undefined;
+      status = `${names(recover)} ${verb(recover, 'holt', 'holen')} ${CAUSE[cause]} auf${all !== undefined ? ` · warm ~${hhmm(now + all * 60000)}` : ''}`;
+      if (problems === 0 && known.length && !recover.some(x => x.f?.a.plateau !== undefined && x.reach !== undefined && x.f.a.plateau < x.reach - 0.3)) status += ' · Abgleich passt';
+    } else if (problems) status = `${problems} ${problems === 1 ? 'Raum braucht' : 'Räume brauchen'} Aufmerksamkeit`;
+    else if (limit.length) status = `Alles warm · ${names(limit)} am Limit`;
+    else if (heating.length) status = `${names(heating)} ${verb(heating, 'heizt', 'heizen')} noch${known.length ? ' · Abgleich passt' : ''}`;
+    else status = 'Alle Räume warm genug';
+    setText(this.statusNode!, status);
+    this.card.dataset.state = paused ? 'pause' : cold.length ? 'cold' : warm.length ? 'warm' : airing.length || recover.length ? 'recover' : 'ok';
+
+    /* Hinweis: erst was gerade los ist, dann was die Therme hergibt, dann der eigentliche Abgleich */
+    const tips: string[] = [];
     const preset = (name: string) => { const r = this.config.rooms.find(x => x.name === name); const p = r?.preset ? this.e(r.preset)?.state : undefined; return valid(p) ? p : undefined; };
     const step = (l: { name: string }[], dir: 1 | -1) => l.map(x => { const p = preset(x.name), n = presetStep(p, dir); return p && n ? (l.length === 1 ? `${p} → ${n}` : `${x.name} ${p} → ${n}`) : x.name; }).join(', ');
     const atMax = cold.filter(x => preset(x.name)?.toUpperCase() === 'N');
-    if (paused) tip = 'Die Therme hat gerade Heizpause, die Räume kühlen langsam ab. Bewertet wird wieder, sobald sie heizt.';
-    else if (cold.length && atMax.length === cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'steht' : 'stehen'} schon auf N und ${cold.length === 1 ? 'bleibt' : 'bleiben'} zu kalt: ${this.config.curve?.level ? 'Niveau an der Therme +1' : 'Heizkurve an der Therme etwas anheben'}.`;
-    else if (cold.length) tip = `${names(cold)} ${cold.length === 1 ? 'bekommt' : 'bekommen'} zu wenig Wasser: Voreinstellung ${step(cold.filter(x => !atMax.includes(x)), 1)}${cold.some(x => preset(x.name)) ? '' : ' +1'} – oder die warmen Räume drosseln.`;
-    else if (warm.length) tip = `${names(warm)} ${warm.length === 1 ? 'schießt' : 'schießen'} übers Ziel: Voreinstellung ${warm.some(x => preset(x.name)) ? step(warm, -1) : '−1'}, dann bleibt mehr für die anderen.`;
-    else if (limit.length) tip = `${names(limit)} schafft das Ziel nur mit fast offenem Ventil – an kalten Tagen genau beobachten.`;
-    else if (verdicts.length && verdicts.every(x => x.valve !== undefined && x.valve < 5)) tip = 'Gerade kein Heizbedarf – alle Ventile zu. Bewerten, wenn morgens alle Räume gleichzeitig heizen.';
-    else tip = 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.';
-    if (cold.length && atMax.length < cold.length && this.config.curve?.level && !cold.some(x => preset(x.name))) tip += ' Steht sie schon auf N: Niveau an der Therme +1.';
-    if (!paused && out !== undefined && out >= 8) tip += ' Aussagekräftig wird es erst unter ~5 °C draußen.';
+    if (paused) tips.push('Die Therme hat gerade Heizpause, die Räume kühlen langsam ab. Bewertet wird wieder, sobald sie heizt.');
+    else {
+      if (airing.length) tips.push('Bei offenem Fenster schließt das Thermostat das Ventil, damit nicht zum Fenster hinaus geheizt wird. Danach holt der Raum auf – das zählt nicht gegen den Abgleich.');
+      else if (recover.length) {
+        const aired = recover.filter(x => x.f!.l.recovering!.cause === 'airing');
+        if (aired.length) {
+          const deep = aired.map(x => x.f!.cost).filter(c => c && c.low !== undefined);
+          const lowest = deep.length ? Math.min(...deep.map(c => c!.low!)) : undefined;
+          const since = deep.length ? Math.min(...deep.map(c => c!.since)) : undefined;
+          tips.push(`Nach dem Lüften ${lowest !== undefined ? `(bis ${deg(lowest)}) ` : ''}sind Wände und Möbel mit ausgekühlt: Die Luft ist schnell warm, die Wände brauchen Stunden. Deshalb stehen die Ventile weit offen und es dauert länger als sonst${since !== undefined && now - since > 30 * 60000 ? ` – aufgeholt wird seit ${hhmm(since)}` : ''}. Das zählt nicht gegen den Abgleich.`);
+          if (lowest !== undefined && aired.some(x => x.reach !== undefined && lowest <= x.reach - 4)) tips.push('Tipp: Stoßlüften (5–10 Min., Fenster ganz auf) kühlt die Wände kaum aus.');
+        } else if (recover.some(x => x.f!.l.recovering!.cause === 'raised')) tips.push('Das Ziel wurde hochgestellt: Bis der Raum nachkommt, steht das Ventil weit offen. Das wird nicht gewertet.');
+        else tips.push('Die Therme ist gerade aus der Nachtpause angelaufen; bis die Räume wieder warm sind, wird nicht gewertet.');
+      }
+      const over = verdicts.filter(x => x.goal !== undefined && x.reach !== undefined && x.goal > x.reach + 0.2);
+      if (over.length && cap !== undefined) tips.push(`${names(over)} ${verb(over, 'will', 'wollen')} mehr als die ${deg(cap)} Raum-Soll der Therme – mehr gibt die Heizkurve kaum her, gewertet wird gegen ${deg(cap)}.`);
+      /* aus dem Verlauf: mit ganz offenem Ventil kam der Raum zuletzt nicht weiter */
+      const short = verdicts.filter(x => !cold.includes(x) && x.f?.a.plateau !== undefined && x.reach !== undefined && x.f.a.plateau < x.reach - 0.3);
+      if (short.length) tips.push(`${short.map(x => `${x.name} kam zuletzt mit ganz offenem Ventil nur auf ${deg(x.f!.a.plateau)}`).join(', ')}: ${short.length === 1 ? `${deg(short[0].reach)} sind so kaum zu schaffen – Voreinstellung ${preset(short[0].name) && presetStep(preset(short[0].name), 1) ? `${preset(short[0].name)} → ${presetStep(preset(short[0].name), 1)}` : '+1'} gibt mehr Wasser.` : 'deren Ziele sind so kaum zu schaffen – Voreinstellung +1 gibt mehr Wasser.'}`);
+      if (cold.length && atMax.length === cold.length) tips.push(`${names(cold)} ${verb(cold, 'steht', 'stehen')} schon auf N und ${verb(cold, 'bleibt', 'bleiben')} zu kalt: ${this.config.curve?.level ? 'Niveau an der Therme +1' : 'Heizkurve an der Therme etwas anheben'}.`);
+      else if (cold.length) {
+        const plat = cold.filter(x => x.f?.a.plateau !== undefined).map(x => `${x.name} höchstens ${deg(x.f!.a.plateau)}`);
+        tips.push(`${names(cold)} ${verb(cold, 'bekommt', 'bekommen')} zu wenig Wasser${known.length ? ' – auch in ruhiger Heizzeit' : ''}${plat.length ? ` (${plat.join(', ')} bei offenem Ventil)` : ''}: Voreinstellung ${step(cold.filter(x => !atMax.includes(x)), 1)}${cold.some(x => preset(x.name)) ? '' : ' +1'} – oder die warmen Räume drosseln.`);
+        if (this.config.curve?.level && !cold.some(x => preset(x.name))) tips.push('Steht sie schon auf N: Niveau an der Therme +1.');
+      } else if (warm.length) tips.push(`${names(warm)} ${verb(warm, 'schießt', 'schießen')} übers Ziel: Voreinstellung ${warm.some(x => preset(x.name)) ? step(warm, -1) : '−1'}, dann bleibt mehr für die anderen.`);
+      else if (limit.length) tips.push(`${names(limit)} ${verb(limit, 'schafft', 'schaffen')} das Ziel nur mit fast offenem Ventil – an kalten Tagen genau beobachten.`);
+      else if (slow.length) tips.push(`${names(slow)} ${verb(slow, 'bleibt', 'bleiben')} in ruhiger Heizzeit unter dem Ziel, obwohl das Ventil nicht ganz offen ist: Misst das Thermostat am Heizkörper zu warm? Dann hilft ein Raumthermostat oder ein Offset.`);
+      else if (known.length && !short.length) {
+        const vs = known.filter(x => x.f!.a.valve !== undefined).map(x => `${x.name} ${Math.round(x.f!.a.valve!)} %`);
+        const span = known.every(x => x.f!.label === '48 h') ? 'in den letzten 48 h' : 'seit der letzten Änderung am Abgleich';
+        if (!airing.length && !recover.length) tips.push(`Abgleich sitzt: ${span[0].toUpperCase()}${span.slice(1)} hält jeder Raum in ruhiger Heizzeit (ohne Lüften und Aufheizen) sein Ziel${vs.length ? ` – Ventile im Schnitt ${vs.join(', ')}` : ''}.`);
+        else tips.push(`Sonst sitzt der Abgleich: In ruhiger Heizzeit ${span} hält jeder Raum sein Ziel${vs.length ? ` (Ventile im Schnitt ${vs.join(', ')})` : ''}.`);
+      } else if (verdicts.length && verdicts.every(x => x.valve !== undefined && x.valve < 5)) tips.push('Gerade kein Heizbedarf – alle Ventile zu. Bewerten, wenn morgens alle Räume gleichzeitig heizen.');
+      else if (!airing.length && !recover.length) tips.push(this.series.length ? 'Noch zu wenig ruhige Heizzeit für ein Urteil – nach ein paar Stunden ohne Lüften steht hier, ob jeder Raum genug Wasser bekommt.' : 'Abgleich sitzt: jeder Raum erreicht sein Ziel, keiner hängt am Anschlag.');
+      if (out !== undefined && out >= 8) tips.push('Aussagekräftig wird es erst unter ~5 °C draußen.');
+    }
+    let tip = tips.join(' ');
     if (faults.length) tip = `${names(faults.map(name => ({ name })))}: Thermostat meldet keine Ventilstellung. Am Heizkörper aufs Display schauen; steht dort ein F-Fehler oder „AD“, den Kopf kurz abnehmen, wieder aufsetzen und die Anlernfahrt abwarten (bzw. die Taste drücken). ${tip}`;
     setText(this.hint!, tip);
     if (this.curve) {

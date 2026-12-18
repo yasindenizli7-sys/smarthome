@@ -5,10 +5,11 @@ Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) 
 - **Komplett deutsche Oberfläche**: Datum, Zahlen mit Komma und alle Texte
 - **Heizung** mit Ventilöffnung (`valve:`) und Luftfeuchte pro Thermostat
 - **Boiler-Karte** (`boiler:`): Temperaturring, Komforttemperatur, *Jetzt aufheizen*, *Stopp*, *Sparautomatik* und Monatskosten
-- **Eingangs-Karte** (`doors:`): Kamerabild, letzte Klingel und *Tür öffnen*, das zur Sicherheit zweimal angetippt werden muss
+- **Eingangs-Karte** (`doors:`): Kamerabild, das sich alle 15 s erneuert (nur solange die Karte zu sehen ist, mit Alter im Bild), Live-Bild direkt in der Karte per Tippen (endet nach 2 Min. von selbst), letzte Klingel und *Tür öffnen*, das zur Sicherheit zweimal angetippt werden muss. Liefert eine Kamera keine Standbilder (z. B. Ring ohne Abo), steht dort *Live ansehen*
 - **Geräte-Karte** (`appliances:`): Leistung, Läuft/Ruht, Monatsverbrauch mit Kosten und *Haus heute* (Tagesverbrauch seit 0 Uhr)
 - **Steuerungs-Karte** (`controls:`): Schalter, +/−-Regler und Auswahlen pro Raum, wichtige Schalter mit Doppeltipp (`confirm: true`)
 - **Aufheizen** (`warmup:`): Anstieg der letzten Stunde je Raum, Verlauf über 1–24 h mit Ziel, geschätzte Zielzeit, *Fenster offen?* bei schnellem Temperatursturz (helles Band in der Kurve) und ein Rückblick auf das letzte Aufheizen mit Dauer und °C pro Stunde
+- **Heizungs-Abgleich** (`balance:`): Ampel je Raum mit Ventil und Voreinstellung. Wertet die letzten 48 h aus und klammert Aufholphasen aus (nach dem Lüften, nach dem Hochstellen, morgens nach der Nachtpause): Ein offenes Ventil beim Aufholen ist kein Abgleich-Fehler. Ziele über dem Raum-Soll der Therme werden nur bis dahin gewertet; aus dem Verlauf lernt die Karte, wie warm ein Raum mit ganz offenem Ventil höchstens wird, und bewertet erst ab der letzten Änderung an Voreinstellung oder Heizkurve
 - **Systemstatus** (`health:`): prüft alle Entitäten des Dashboards auf Erreichbarkeit, zeigt schwache Batterien, wartende Updates, das letzte Backup und Einträge, die es in HA nicht mehr gibt; bei echten Problemen bekommt der Raum in der Leiste einen roten Punkt
 - „Gerade los“ zeigt auch *Es klingelt* und *Boiler heizt*
 
@@ -58,6 +59,7 @@ doors:
       motion: event.haustur_bewegung          # optional
       ring_photo: camera.haustur_klingeln     # optional: gespeichertes Foto (z. B. Local File)
       motion_photo: camera.haustur_bewegung   # optional
+      refresh: 15                             # optional: Standbild alle 15 s (0 = nur beim Öffnen)
 appliances:
   room: kuche
   price: input_number.strompreis
@@ -93,11 +95,26 @@ warmup:                # Aufheizen: Anstieg der letzten Stunde, Verlauf mit Ziel
   wide: true
   hours: 3             # Zeitraum der Kurve beim ersten Öffnen: 1, 3, 6 oder 12
   schedule: binary_sensor.heizzeit_therme   # optional: Heizpause der Therme im Kopf anzeigen
+  cap: input_number.heizkurve_raum_soll     # optional: Zielzeit höchstens bis zum Raum-Soll der Therme
   rooms:
     - name: Wohnzimmer
       temperature: sensor.wohnzimmer_temperatur   # Verlauf kommt aus der HA-Historie
       climate: climate.wohnzimmer                 # Ziel
       valve: sensor.wohnzimmer_ventil             # optional
+balance:               # Heizungs-Abgleich: bewertet ruhige Heizzeit der letzten 48 h
+  room: heizung
+  outside: weather.home
+  schedule: binary_sensor.heizzeit_therme   # Heizzeit der Therme: Pause und Anlaufen werden nicht gewertet
+  curve:               # Heizkurve als Notiz (HA steuert die Therme nicht)
+    slope: input_number.heizkurve_neigung
+    level: input_number.heizkurve_niveau
+    room: input_number.heizkurve_raum_soll    # Raum-Soll: Ziele darüber werden nur bis hierhin gewertet (cap: false schaltet das ab)
+    changed: input_datetime.heizkurve_geandert   # ab hier wird neu bewertet
+  rooms:
+    - name: Wohnzimmer
+      climate: climate.wohnzimmer             # Ist, Ziel und deren Verlauf
+      valve: sensor.wohnzimmer_ventil
+      preset: input_select.voreinstellung_wohnzimmer   # 1–7/N; eine Änderung startet die Bewertung neu
 health:                # Systemstatus: prüft automatisch alle Entitäten, die im Dashboard vorkommen
   room: system
   wide: true

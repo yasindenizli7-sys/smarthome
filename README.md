@@ -80,6 +80,16 @@ climate:
     name: Wohnzimmer
     room: wohnzimmer
     valve: sensor.wohnzimmer_ventil
+warmup:                # Aufheizen: Anstieg der letzten Stunde, Verlauf mit Ziel und geschätzte Zielzeit
+  room: heizung
+  wide: true
+  hours: 3             # Zeitraum der Kurve beim ersten Öffnen: 1, 3, 6 oder 12
+  schedule: binary_sensor.heizzeit_therme   # optional: Heizpause der Therme im Kopf anzeigen
+  rooms:
+    - name: Wohnzimmer
+      temperature: sensor.wohnzimmer_temperatur   # Verlauf kommt aus der HA-Historie
+      climate: climate.wohnzimmer                 # Ziel
+      valve: sensor.wohnzimmer_ventil             # optional
 ```
 
 Die Termine gibt es auch als eigene Karte (`type: custom:flatwhite-agenda-card` mit denselben Optionen). Für iCloud empfiehlt sich die CalDAV-Integration mit einem app-spezifischen Passwort (`https://caldav.icloud.com`): sie braucht keine Zwei-Faktor-Bestätigung.

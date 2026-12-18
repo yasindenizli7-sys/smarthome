@@ -1,6 +1,7 @@
 import {FlatwhiteBoilerCard,FlatwhiteDoorCard,FlatwhiteAppliancesCard,FlatwhiteControlsCard,FlatwhiteEmbedCard,FlatwhiteSpotifyCard,FlatwhiteBalanceCard,FlatwhiteStromCard} from './extras';
 import {FlatwhiteCoffeeCard} from './coffee';
 import {FlatwhiteStromLiveCard} from './strom-live';
+import {FlatwhiteWarmupCard} from './warmup';
 import {FlatwhiteAgendaCard} from './agenda';
 import {FlatwhiteHomeCard} from './home';
 import {FlatwhiteTeslaCard} from './tesla';
@@ -23,6 +24,7 @@ if(!customElements.get('flatwhite-controls-card'))customElements.define('flatwhi
 if(!customElements.get('flatwhite-balance-card'))customElements.define('flatwhite-balance-card',FlatwhiteBalanceCard);
 if(!customElements.get('flatwhite-strom-card'))customElements.define('flatwhite-strom-card',FlatwhiteStromCard);
 if(!customElements.get('flatwhite-strom-live-card'))customElements.define('flatwhite-strom-live-card',FlatwhiteStromLiveCard);
+if(!customElements.get('flatwhite-warmup-card'))customElements.define('flatwhite-warmup-card',FlatwhiteWarmupCard);
 if(!customElements.get('flatwhite-agenda-card'))customElements.define('flatwhite-agenda-card',FlatwhiteAgendaCard);
 if(!customElements.get('flatwhite-embed-card'))customElements.define('flatwhite-embed-card',FlatwhiteEmbedCard);
 if(!customElements.get('flatwhite-spotify-card'))customElements.define('flatwhite-spotify-card',FlatwhiteSpotifyCard);
@@ -43,6 +45,7 @@ if(!registry.some((c:any)=>c.type==='flatwhite-dishwasher-card'))registry.push({
 if(!registry.some((c:any)=>c.type==='flatwhite-printer-card'))registry.push({type:'flatwhite-printer-card',name:'3D-Drucker',description:'Fortschritt, Kamera, Temperaturen und AMS-Filament für Bambu-Lab-Drucker.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-network-card'))registry.push({type:'flatwhite-network-card',name:'Netzwerk',description:'Internetstatus, Speedtest, Werbeblocker und Tailscale-Geräte.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-strom-card'))registry.push({type:'flatwhite-strom-card',name:'Strom-Skala',description:'Wohin dein Strom jeden Tag geht – nach Verbrauchern aufgeteilt, mit Tagesbudget und Jahresprognose.',preview:false});
+if(!registry.some((c:any)=>c.type==='flatwhite-warmup-card'))registry.push({type:'flatwhite-warmup-card',name:'Aufheizen',description:'Wie schnell jeder Raum warm wird: Anstieg der letzten Stunde, Verlauf mit Ziel und geschätzte Zeit, bis das Ziel erreicht ist.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-strom-live-card'))registry.push({type:'flatwhite-strom-live-card',name:'Strom live',description:'Was gerade verbraucht wird, in Echtzeit, dazu heute in kWh und Euro und ein Verlauf für Live, 24 h, Woche, Monat und Jahr – je Gerät umschaltbar.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-agenda-card'))registry.push({type:'flatwhite-agenda-card',name:'Termine',description:'Termine aus Home-Assistant-Kalendern (z. B. iCloud über CalDAV): heute als Zeitleiste mit Jetzt-Marke, danach die nächsten Tage.',preview:false});
 if(!registry.some((c:any)=>c.type==='flatwhite-energy-card'))registry.push({type:'flatwhite-energy-card',name:'Strom',description:'Der letzte Tag deines Zählers, Stunde für Stunde nach Tarif, dazu Woche und Monat.',preview:false});

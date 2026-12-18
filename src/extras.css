@@ -214,6 +214,39 @@ button.bal-cv:active { transform: scale(.97); }
 .bal-hint { margin: 0; font-size: 13px; line-height: 1.45; font-weight: 550; color: var(--muted); padding: 11px 14px; border-radius: 16px; background: color-mix(in srgb, var(--well) 60%, transparent); }
 .balance[data-state="cold"] .bal-hint { color: var(--fg); background: color-mix(in srgb, var(--bad) 12%, var(--well)); }
 .balance[data-state="warm"] .bal-hint { color: var(--fg); background: color-mix(in srgb, var(--warm) 12%, var(--well)); }
+/* Aufheizen: Anstieg der letzten Stunde, Verlauf und Zielzeit je Raum */
+.warmup { --warm: #ff9f0a; }
+.warmup.dark { --warm: #ffb340; }
+.warmup .badge ha-icon { color: var(--muted); transition: color .3s ease; }
+.warmup[data-state="rising"] .badge { background: color-mix(in srgb, var(--hot) 18%, var(--well)); }
+.warmup[data-state="rising"] .badge ha-icon { color: var(--hot); }
+.wu-tabs { align-self: flex-start; width: min(100%, 340px); }
+.wu-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.wu { --c: var(--muted); display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px 10px 12px; border-radius: 22px; background: var(--well); text-align: left; font: inherit; color: inherit; border: 0; cursor: pointer; min-width: 0; transition: transform .15s ease; }
+.wu:active { transform: scale(.99); }
+.wu[data-t="rising"] { --c: var(--hot); }
+.wu[data-t="reached"] { --c: var(--ok); }
+.wu[data-t="falling"] { --c: var(--cool); }
+.wu[data-t="slow"] { --c: var(--warm); }
+.wu[data-t="rising"] .bal-dot { animation: pulse 1.6s ease-in-out infinite; }
+.wu-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.wu-mid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wu-rise { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wu-mid .bal-goal { margin-left: auto; }
+.wu-chart { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; row-gap: 3px; margin-top: 2px; }
+.wu-plot { position: relative; height: 58px; color: var(--c); border-bottom: 1px solid var(--track); touch-action: pan-y; cursor: crosshair; }
+.wu-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wu-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.wu-head, .wu-guide, .wu-target { font-style: normal; }
+.wu-head { position: absolute; right: 0; top: var(--y); width: 8px; height: 8px; margin: -4px -4px 0 0; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--well); }
+.wu-guide { position: absolute; top: 0; bottom: 0; left: var(--x); width: 1px; background: var(--fg); opacity: .35; pointer-events: none; }
+.wu-target { position: absolute; left: 0; right: 0; top: var(--y); border-top: 1.5px dashed color-mix(in srgb, var(--fg) 28%, transparent); pointer-events: none; }
+.wu-target-label { position: absolute; left: 2px; bottom: 2px; font-size: 10.5px; font-weight: 650; font-style: normal; color: var(--muted); white-space: nowrap; }
+.wu-scale { display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 28px; }
+.wu-axis { grid-column: 1; display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wu-foot { margin: 0; font-size: 12px; font-weight: 550; color: var(--muted); line-height: 1.4; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+.wu-foot.reading { color: var(--fg); font-weight: 650; }
+.wu-note { font-size: 12px; }
 
 /* Spotify-Player */
 .spotify .badge ha-icon { color: #1db954; }

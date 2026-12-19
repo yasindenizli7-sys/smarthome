@@ -114,6 +114,7 @@ header { display: flex; align-items: center; gap: 13px; }
 .app.house .app-icon ha-icon { color: var(--active); }
 .app.house .app-value { font-size: 16px; }
 .app-info { flex: 1; min-width: 0; }
+.app-info.opens { cursor: pointer; }
 .app-name { font-size: 15px; font-weight: 650; }
 .app-state { font-size: 12px; color: var(--muted); }
 .app.running .app-state { color: var(--ok); font-weight: 650; }

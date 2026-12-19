@@ -1,0 +1,64 @@
+:host { position: fixed; z-index: 10; }
+* { box-sizing: border-box; }
+button { font: inherit; }
+ha-icon { --mdc-icon-size: 20px; }
+dialog.sheet {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 22px;
+  border-radius: 30px;
+  border: 1px solid var(--rim-soft);
+  color: var(--fg);
+  background: var(--glass-strong);
+  backdrop-filter: blur(28px) saturate(1.4);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--rim-low), 0 28px 70px -20px var(--drop);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+dialog.sheet:focus, dialog.sheet:focus-visible { outline: none; }
+dialog.sheet::backdrop { background: rgba(8, 10, 14, .46); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.sheet-head { display: flex; align-items: center; gap: 12px; }
+.badge { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--well); flex: none; color: var(--active); }
+.titles { flex: 1; min-width: 0; }
+.title { margin: 0; font-size: 20px; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.state { margin: 3px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.close { flex: none; }
+.power-pill {
+  width: 100%; height: 48px; margin-top: 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--rim-low); background: var(--well); color: var(--fg);
+  font-size: 15px; font-weight: 650;
+}
+.power-pill.on { background: var(--active); color: var(--active-fg); border-color: transparent; box-shadow: 0 10px 26px -12px var(--glow); }
+.group { margin-top: 20px; }
+.group-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 650; margin-bottom: 9px; }
+.group-label .value { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.group input[type=range] { width: 100%; --h: 34px; }
+.bri input[type=range] { --fill: var(--active); }
+/* Weißton: Verlauf von warm nach kalt mit sichtbarem Griff statt Füllung. */
+.temp input[type=range] { background: linear-gradient(90deg, #ff9f43 0%, #ffd29a 32%, #fff4e4 58%, #eef3ff 78%, #b9d3ff 100%); }
+.temp input[type=range]::-webkit-slider-thumb { width: 8px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), 0 2px 6px rgba(0, 0, 0, .35); }
+.temp input[type=range]::-moz-range-thumb { width: 8px; height: 34px; border-radius: 4px; background: #fff; border: 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25), 0 2px 6px rgba(0, 0, 0, .35); }
+.ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 5px; }
+.presets { display: flex; gap: 8px; margin-top: 10px; }
+.presets .chip { flex: 1; height: 36px; border: 1px solid var(--rim-low); color: var(--fg); cursor: pointer; font-size: 13px; }
+.presets .chip.active { background: var(--fg); color: var(--glass-strong); border-color: transparent; }
+.swatches { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 8px; }
+.swatch {
+  aspect-ratio: 1; width: 100%; max-width: 48px; justify-self: center; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(0, 0, 0, .12); background: var(--c);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .45), 0 4px 10px -6px rgba(0, 0, 0, .5);
+}
+.swatch.white { background: radial-gradient(circle at 35% 30%, #ffffff, #f3eadb); }
+.swatch.active { box-shadow: 0 0 0 3px var(--glass-strong), 0 0 0 5px var(--fg); }
+.error { margin: 16px 0 0; font-size: 12px; color: var(--warn); }
+.error[hidden] { display: none; }
+.more { display: block; width: 100%; margin-top: 18px; padding: 10px; border: 0; background: transparent; color: var(--muted); font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 480px) {
+  dialog.sheet { margin: auto auto 12px; border-radius: 28px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .power-pill, .chip, .swatch { transition: background .18s, color .18s, box-shadow .18s, opacity .18s; }
+}

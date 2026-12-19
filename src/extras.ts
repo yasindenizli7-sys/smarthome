@@ -1,5 +1,6 @@
 import { el, icon, button, moreInfo, connected, emitError, setText, setAttr, setStyleProp, valveIssue, type Hass, type Entity } from './types';
 import css from './extras.css' with { type: 'text' };
+import { openLightSheet, refreshLightSheet, hasLightSheet } from './light-sheet';
 import { glass } from './material';
 import { recoveries, assess, live as liveState, lastAiringCost, reachable, SPAN, CAUSE, LONG, type RoomSeries, type Recovery, type Assessment, type Live } from './balance-data';
 import { samplesFrom, pushSample, type Sample } from './strom-live-data';
@@ -710,8 +711,11 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const row = el('div', 'ctl');
       const ic = el('button', 'app-icon'); ic.type = 'button'; ic.append(icon(item.icon || DEFAULT_ICON[domain] || 'mdi:circle-outline'));
       ic.setAttribute('aria-label', 'Details');
-      ic.addEventListener('click', () => moreInfo(this, item.entity));
+      /* Lichter mit Helligkeit oder Farben öffnen das Lichtfenster (Symbol und Name), alles andere das HA-Fenster. */
+      const details = () => { const e = this.e(item.entity); if (hasLightSheet(e)) openLightSheet(ic, this.data, item.entity, this.label(item), { dark: this.getAttribute('appearance') === 'dark', onyx: this.getAttribute('data-finish') === 'onyx' }); else moreInfo(this, item.entity); };
+      ic.addEventListener('click', details);
       const info = el('div', 'app-info');
+      if (domain === 'light') { info.classList.add('opens'); info.addEventListener('click', details); }
       const name = el('div', 'app-name');
       const state = el('div', 'app-state');
       info.append(name, state);
@@ -791,6 +795,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
   }
   update() {
     if (!this.card || !this.data) return;
+    refreshLightSheet(this.root, this.data);
     const live = connected(this.data);
     for (const r of this.rows) {
       const e = this.e(r.item.entity), ok = valid(e?.state);

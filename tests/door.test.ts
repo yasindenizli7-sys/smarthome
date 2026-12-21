@@ -164,3 +164,63 @@ describe('Eingang: letztes Live-Bild als Standbild', () => {
     } finally { Object.assign(proto, orig); localStorage.removeItem('flatwhite-door-frame:camera.live'); }
   });
 });
+
+describe('Eingang: schmal, solange nichts los ist', () => {
+  const states = (ringAgo: number, motionAgo: number): any => ({
+    connection: { connected: true },
+    states: {
+      'camera.live': ent('camera.live', 'idle', { entity_picture: '/api/camera_proxy/camera.live?token=a' }),
+      'camera.ring_photo': ent('camera.ring_photo', 'idle', { entity_picture: '/api/camera_proxy/camera.ring_photo?token=c' }),
+      'event.ring': ent('event.ring', new Date(Date.now() - ringAgo).toISOString()),
+      'event.motion': ent('event.motion', new Date(Date.now() - motionAgo).toISOString()),
+      'button.open': ent('button.open', 'unknown'),
+    },
+  });
+  const make = async () => {
+    const { FlatwhiteDoorCard } = await import('../src/extras');
+    if (!customElements.get('flatwhite-door-card')) customElements.define('flatwhite-door-card', FlatwhiteDoorCard);
+    const card = document.createElement('flatwhite-door-card') as any;
+    document.body.append(card);
+    card.setConfig({ compact: true, doors: [{ name: 'Haupteingang', camera: 'camera.live', open: 'button.open', ring: 'event.ring', motion: 'event.motion', ring_photo: 'camera.ring_photo' }] });
+    return card;
+  };
+  test('ruhig: schmal, ohne Bilder zu holen; Knopf klappt die Bilder auf', async () => {
+    const imgs = captureImages();
+    const card = await make();
+    card.hass = states(3 * 3600000, 3600000);
+    imgs.restore();
+    const root = card.shadowRoot!, article = root.querySelector('article')!;
+    expect(article.classList.contains('quiet')).toBe(true);
+    expect(imgs.made.filter(i => i.getAttribute('src')).length).toBe(0);
+    expect((root.querySelector('.door-shot img') as HTMLImageElement).getAttribute('src')).toBeNull();
+    const expand = root.querySelector('.door-expand') as HTMLButtonElement;
+    expect(expand.hidden).toBe(false);
+    expect(expand.getAttribute('aria-label')).toBe('Kamerabilder zeigen');
+    expand.click();
+    expect(article.classList.contains('quiet')).toBe(false);
+    expect(expand.getAttribute('aria-pressed')).toBe('true');
+    card.remove();
+  });
+  test('Klingeln (10 Min.) oder Bewegung (5 Min.): voll, ohne Aufklapp-Knopf', async () => {
+    const card = await make();
+    card.hass = states(4 * 60000, 3600000);
+    const root = card.shadowRoot!, article = root.querySelector('article')!;
+    expect(article.classList.contains('quiet')).toBe(false);
+    expect((root.querySelector('.door-expand') as HTMLButtonElement).hidden).toBe(true);
+    card.hass = states(3 * 3600000, 2 * 60000);
+    expect(article.classList.contains('quiet')).toBe(false);
+    card.hass = states(3 * 3600000, 6 * 60000);
+    expect(article.classList.contains('quiet')).toBe(true);
+    card.remove();
+  });
+  test('ohne compact bleibt alles wie gehabt', async () => {
+    const { FlatwhiteDoorCard } = await import('../src/extras');
+    const card = document.createElement('flatwhite-door-card') as InstanceType<typeof FlatwhiteDoorCard>;
+    document.body.append(card);
+    card.setConfig({ doors: [{ name: 'Tür', camera: 'camera.live', ring: 'event.ring' }] });
+    card.hass = states(3 * 3600000, 3600000);
+    expect(card.shadowRoot!.querySelector('article')!.classList.contains('quiet')).toBe(false);
+    expect(card.shadowRoot!.querySelector('.door-expand')).toBeNull();
+    card.remove();
+  });
+});

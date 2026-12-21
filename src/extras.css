@@ -103,6 +103,19 @@ header { display: flex; align-items: center; gap: 13px; }
 .open.armed { background: var(--hot); color: #fff; }
 .open.done { background: var(--ok); color: #fff; }
 @container (max-width: 470px) { .door { flex-wrap: wrap; } .open { width: 100%; } }
+/* Schmale Eingang-Karte, solange nichts los ist: eine Zeile je Tür, Live-Knopf statt Bild. */
+.door-expand { margin-left: auto; flex: none; }
+.quiet .door-shots { display: none; }
+.quiet .door-list { gap: 8px; }
+.quiet .door { flex-wrap: nowrap; gap: 12px; padding: 8px 8px 8px 8px; border-radius: 20px; }
+.quiet .snapshot { width: 44px; aspect-ratio: 1; border-radius: 50%; background: var(--well); }
+.quiet .snapshot > img, .quiet .snapshot > .live-tag { display: none; }
+.quiet .snapshot > .live-empty { display: grid; color: inherit; }
+.quiet .snapshot > .live-empty span { display: none; }
+.quiet .snapshot > .live-empty ha-icon { --mdc-icon-size: 22px; opacity: .9; }
+.quiet .door-name { font-size: 15px; }
+.quiet .door-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quiet .open { width: auto; padding-inline: 14px; }
 
 /* Geräte */
 .app-list { display: flex; flex-direction: column; gap: 10px; }

@@ -213,7 +213,14 @@ export interface DoorConfig {
   /** Standbild alle n Sekunden erneuern, solange die Karte zu sehen ist (Standard 15, 0 = nur beim Öffnen) */
   refresh?: number;
 }
-export interface DoorsConfig { doors: DoorConfig[]; title?: string; }
+export interface DoorsConfig {
+  doors: DoorConfig[]; title?: string;
+  /** Schmal, solange nichts los ist: eine Zeile je Tür ohne Bilder (holt dann auch keine Standbilder).
+   *  Voll bei Klingeln (10 Min.), Bewegung (5 Min.), Live-Bild oder über den Knopf oben. */
+  compact?: boolean;
+}
+/** Wie lange nach Klingeln bzw. Bewegung die schmale Eingang-Karte voll bleibt. */
+const DOOR_BUSY_RING = 10 * 60000, DOOR_BUSY_MOTION = 5 * 60000;
 
 type DoorRow = {
   config: DoorConfig; row: HTMLElement; shot?: HTMLButtonElement; img?: HTMLImageElement; tag?: HTMLElement; when: HTMLElement;
@@ -273,10 +280,13 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
   private seen = true;
   private io?: IntersectionObserver;
   private live?: { row: DoorRow; panel: HTMLElement; note: HTMLElement; until: number; card?: any; timer: ReturnType<typeof setTimeout> };
+  /** Schmale Karte von Hand aufgeklappt */
+  private expanded = false;
+  private expandButton?: HTMLButtonElement;
   setConfig(config: DoorsConfig | DoorConfig[]) {
     const doors = Array.isArray(config) ? config : config?.doors;
     if (!doors?.length) throw new Error('Bitte mindestens eine Tür angeben.');
-    this.config = { doors, title: Array.isArray(config) ? undefined : config.title };
+    this.config = Array.isArray(config) ? { doors } : { doors, title: config.title, compact: config.compact };
     this.build();
     this.update();
   }
@@ -302,6 +312,13 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     const titles = el('div', 'titles');
     titles.append(el('h2', 'title', this.config.title || 'Eingang'), el('p', 'status', 'Klingel & Türöffner'));
     head.append(glyph, titles);
+    this.expandButton = undefined;
+    if (this.config.compact) {
+      const b = el('button', 'round door-expand'); b.type = 'button';
+      b.append(icon('mdi:image-multiple-outline'));
+      b.addEventListener('click', () => { this.expanded = !this.expanded; this.quiet(); });
+      head.append(b); this.expandButton = b;
+    }
     const list = el('div', 'door-list');
     this.rows = [];
     for (const d of this.config.doors) {
@@ -358,8 +375,9 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     const now = Date.now();
     const visible = this.seen && (typeof document === 'undefined' || document.visibilityState !== 'hidden');
     if (this.live) { this.liveNote(this.live, now); this.keepFrame(this.live.row, this.live.card); }
+    const quiet = this.quiet();
     for (const r of this.rows) {
-      if (visible && r.shot && this.live?.row !== r && !r.still.busy && now >= r.still.next) this.fetchStill(r);
+      if (visible && !quiet && r.shot && this.live?.row !== r && !r.still.busy && now >= r.still.next) this.fetchStill(r);
       this.showAge(r, now);
     }
     if (this.photoTick % 12 === 0) this.update();
@@ -435,6 +453,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     const live = { row: r, panel, note, until: Date.now() + DOOR_LIVE_MS, timer: setTimeout(() => this.closeLive(), DOOR_LIVE_MS) } as NonNullable<typeof this.live>;
     this.liveNote(live, Date.now());
     this.live = live;
+    this.quiet();
     r.shot?.classList.add('streaming');
     this.showAge(r, Date.now());
     let card: any;
@@ -464,6 +483,26 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     /* danach gleich ein frisches Standbild */
     l.row.still.next = 0;
     this.showAge(l.row, Date.now());
+    this.quiet();
+  }
+  /** Ist gerade etwas los an einer Tür? */
+  private busy(now = Date.now()) {
+    if (this.live || this.rows.some(r => r.armed)) return true;
+    const ago = (id?: string) => { const e = this.e(id); const t = e ? new Date(e.entity_id.startsWith('event.') ? e.state : e.last_changed || '').getTime() : NaN; return Number.isFinite(t) ? now - t : Infinity; };
+    return this.rows.some(r => ago(r.config.ring) < DOOR_BUSY_RING || ago(r.config.motion) < DOOR_BUSY_MOTION);
+  }
+  /** Schmale Ansicht setzen (nur mit compact); gibt zurück, ob sie gerade schmal ist. */
+  private quiet() {
+    const busy = this.config?.compact ? this.busy() : true;
+    const quiet = !!this.config?.compact && !busy && !this.expanded;
+    this.card?.classList.toggle('quiet', quiet);
+    if (this.expandButton) {
+      this.expandButton.hidden = busy;
+      this.expandButton.classList.toggle('on', this.expanded);
+      this.expandButton.setAttribute('aria-label', this.expanded ? 'Kamerabilder ausblenden' : 'Kamerabilder zeigen');
+      this.expandButton.setAttribute('aria-pressed', String(this.expanded));
+    }
+    return quiet;
   }
   private openDoor(r: DoorRow) {
     if (!r.open || !r.config.open) return;
@@ -483,10 +522,11 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     if (!this.card || !this.data) return;
     if (this.live?.card) this.live.card.hass = this.data;
     const now = Date.now();
+    const quiet = this.quiet();
     for (const r of this.rows) {
       const cam = this.e(r.config.camera);
       /* erstes Standbild gleich, nicht erst beim nächsten Takt */
-      if (r.shot && r.still.ok === undefined && r.still.fails === 0 && !r.still.busy && cam?.attributes.entity_picture && this.live?.row !== r) this.fetchStill(r);
+      if (!quiet && r.shot && r.still.ok === undefined && r.still.fails === 0 && !r.still.busy && cam?.attributes.entity_picture && this.live?.row !== r) this.fetchStill(r);
       const ring = this.e(r.config.ring);
       const at = ring ? new Date(ring.entity_id.startsWith('event.') ? ring.state : ring.last_changed || '') : undefined;
       const ago = at && !Number.isNaN(at.getTime()) ? now - at.getTime() : undefined;
@@ -500,7 +540,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
         const photo = this.e(p.camera), src = this.e(p.source);
         const t = src ? new Date(src.entity_id.startsWith('event.') ? src.state : src.last_changed || '') : undefined;
         const ok = t && !Number.isNaN(t.getTime());
-        if (photo?.attributes.entity_picture) {
+        if (!quiet && photo?.attributes.entity_picture) {
           // Neu laden, sobald ein neues Ereignis kam (Foto wird dann neu gespeichert), sonst einmal pro Minute.
           const url = `${photo.attributes.entity_picture}&v=${ok ? t!.getTime() : 0}-${Math.floor(this.photoTick / 12)}`;
           if (p.img.getAttribute('src') !== url) p.img.src = url;

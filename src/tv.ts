@@ -325,11 +325,17 @@ const APPS: Record<string, string> = {
   'com.disney.disneyplus': 'Disney+', 'com.amazon.amazonvideo.livingroom': 'Prime Video', 'com.spotify.tv.android': 'Spotify', 'com.apple.atve.androidtv.appletv': 'Apple TV',
   'de.zdf.android.zdfmediathek': 'ZDF', 'de.swr.avp.ard.tv': 'ARD', 'com.zattoo.player': 'Zattoo', 'tv.waipu.app.waipu': 'waipu.tv', 'com.plexapp.android': 'Plex',
   'org.jellyfin.androidtv': 'Jellyfin', 'com.google.android.tvlauncher': 'Startseite', 'com.google.android.apps.tv.launcherx': 'Startseite', 'com.dazn': 'DAZN', 'com.wbd.stream': 'Max',
+  'com.iptvo.app': 'IPTV', 'com.smartdevice.tv.aircast': 'AirPlay', 'com.google.android.apps.mediashell': 'Cast', 'com.google.android.apps.tv.dreamx': 'Bildschirmschoner',
+  'com.google.android.katniss': 'Sprachsuche', 'com.android.vending': 'Play Store', 'com.android.tv.settings': 'Einstellungen',
+  // Systemdienste, die nichts über das Programm sagen: kein Name.
+  'com.google.android.tv.remote.service': '',
+  // Google-Cast-App-IDs (Chromecast)
+  '2C6A6E3D': 'YouTube', 'CC32E753': 'Spotify', 'CAD366A1': 'Spotify',
 };
 /** Android-Paketnamen („com.iptvo.app“) lesbar machen: bekannte Apps beim Namen, sonst der sprechende Teil („Iptvo“). */
 export function appLabel(name?: string) {
   if (!name) return '';
-  if (APPS[name]) return APPS[name];
+  if (Object.prototype.hasOwnProperty.call(APPS, name)) return APPS[name];
   if (!/^[a-z][\w]*(\.[\w]+)+$/i.test(name)) return name;
   const skip = new Set(['com', 'de', 'org', 'net', 'tv', 'app', 'android', 'google', 'apps', 'player', 'mobile', 'atv', 'androidtv', 'leanback']);
   const part = name.split('.').find(p => !skip.has(p.toLowerCase())) || name.split('.')[1] || name;

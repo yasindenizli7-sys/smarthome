@@ -8,6 +8,7 @@ import {FlatwhiteHomeCard} from './home';
 import {FlatwhiteTeslaCard} from './tesla';
 import {FlatwhiteVacuumCard} from './vacuum';
 import {FlatwhiteTvCard} from './tv';
+import {FlatwhiteRemoteCard} from './remote';
 import {FlatwhiteDishwasherCard} from './dishwasher';
 import {FlatwhiteWeatherCard} from './weather';
 import {FlatwhitePrinterCard} from './printer';
@@ -31,6 +32,7 @@ if(!customElements.get('flatwhite-agenda-card'))customElements.define('flatwhite
 if(!customElements.get('flatwhite-embed-card'))customElements.define('flatwhite-embed-card',FlatwhiteEmbedCard);
 if(!customElements.get('flatwhite-spotify-card'))customElements.define('flatwhite-spotify-card',FlatwhiteSpotifyCard);
 if(!customElements.get('flatwhite-tv-card'))customElements.define('flatwhite-tv-card',FlatwhiteTvCard);
+if(!customElements.get('flatwhite-remote-card'))customElements.define('flatwhite-remote-card',FlatwhiteRemoteCard);
 if(!customElements.get('flatwhite-dishwasher-card'))customElements.define('flatwhite-dishwasher-card',FlatwhiteDishwasherCard);
 if(!customElements.get('flatwhite-printer-card'))customElements.define('flatwhite-printer-card',FlatwhitePrinterCard);
 if(!customElements.get('flatwhite-network-card'))customElements.define('flatwhite-network-card',FlatwhiteNetworkCard);

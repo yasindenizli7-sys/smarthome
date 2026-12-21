@@ -1,0 +1,136 @@
+/* ───── Karte „Fernseher“ ───── */
+.tvremote .badge ha-icon { color: var(--muted); }
+.tvremote.on .badge { background: color-mix(in srgb, var(--active) 20%, transparent); }
+.tvremote.on .badge ha-icon { color: var(--active); }
+.tv-power { flex: none; }
+.tv-power.on { background: var(--active); color: var(--active-fg); box-shadow: 0 8px 22px -10px var(--glow); }
+.tv-screen {
+  --app: var(--active);
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+  min-height: 132px; padding: 18px 20px; border-radius: 22px; text-align: left; overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--app) 38%, transparent), transparent 62%),
+    linear-gradient(160deg, #16181d, #0b0c0f);
+  border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -30px 60px -40px rgba(0, 0, 0, .8);
+  color: #fff;
+}
+.tv-screen::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255, 255, 255, .07), transparent 38%); pointer-events: none; }
+.tvremote:not(.on) .tv-screen { background: linear-gradient(160deg, #15161a, #0b0c0f); }
+.tv-screen-app { font-size: 26px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; }
+.tvremote:not(.on) .tv-screen-app { color: rgba(255, 255, 255, .45); font-weight: 600; }
+.tv-screen-title { font-size: 13px; color: rgba(255, 255, 255, .72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-screen-title:empty { display: none; }
+.tv-screen-hint { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 999px; font-size: 12px; font-weight: 650; color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .1); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.tv-screen-hint ha-icon { --mdc-icon-size: 15px; }
+.tv-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tv-row .round { width: 44px; height: 44px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.tv-open { margin-left: auto; padding: 12px 18px; }
+.tv-apps, .rs-apps { display: flex; gap: 6px; flex-wrap: wrap; }
+.tv-app {
+  --app: var(--active);
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px 0 10px; border-radius: 999px;
+  background: var(--well); color: var(--fg); font-size: 13px; font-weight: 650; border: 1px solid transparent; cursor: pointer;
+}
+.tv-app-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--app); box-shadow: 0 0 10px color-mix(in srgb, var(--app) 70%, transparent); }
+.tv-app.active { border-color: color-mix(in srgb, var(--app) 65%, transparent); background: color-mix(in srgb, var(--app) 18%, var(--well)); }
+.tv-error, .rs-error { margin: 0; font-size: 12px; color: var(--warn, #ff6b5b); }
+.tv-error[hidden], .rs-error[hidden] { display: none; }
+
+/* ───── Fenster „Fernbedienung“ ───── */
+dialog.remote-sheet {
+  width: min(420px, calc(100vw - 20px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 20px 20px 22px;
+  border-radius: 34px;
+  border: 1px solid var(--rim-soft);
+  color: var(--fg);
+  background: var(--glass-strong);
+  backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--rim-low), 0 30px 80px -20px var(--drop);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+dialog.remote-sheet:focus, dialog.remote-sheet:focus-visible { outline: none; }
+dialog.remote-sheet::backdrop { background: rgba(6, 8, 12, .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+dialog.remote-sheet * { box-sizing: border-box; }
+dialog.remote-sheet button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+dialog.remote-sheet button:disabled { opacity: .4; cursor: default; }
+dialog.remote-sheet button:focus-visible { outline: 3px solid var(--focus, #7aa7ff); outline-offset: 3px; }
+dialog.remote-sheet ha-icon { --mdc-icon-size: 22px; }
+.rs-head { display: flex; align-items: center; gap: 12px; }
+.rs-badge { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; background: var(--well); color: var(--active); flex: none; }
+.rs-titles { flex: 1; min-width: 0; }
+.rs-title { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+.rs-state { margin: 3px 0 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--well); border: 1px solid var(--rim-low); flex: none; }
+.rs-round:active:not(:disabled) { transform: scale(.94); }
+.rs-power.on { background: var(--active); color: var(--active-fg); border-color: transparent; box-shadow: 0 10px 24px -10px var(--glow); }
+
+/* Steuerkreuz */
+.rs-pad {
+  position: relative; width: min(290px, 78vw); aspect-ratio: 1; margin: 22px auto 6px; border-radius: 50%;
+  background:
+    radial-gradient(closest-side, transparent 58%, rgba(255, 255, 255, .035) 59%, transparent 100%),
+    conic-gradient(from 45deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015), rgba(255, 255, 255, .05), rgba(255, 255, 255, .015), rgba(255, 255, 255, .05));
+  border: 1px solid var(--rim-soft);
+  box-shadow: inset 0 2px 0 var(--rim-low), inset 0 -18px 40px -24px rgba(0, 0, 0, .55), 0 24px 50px -30px var(--drop);
+  display: grid; grid-template: 1fr 1fr 1fr / 1fr 1fr 1fr;
+}
+.rs-dir { border: 0; background: transparent; display: grid; place-items: center; border-radius: 50%; color: var(--fg); }
+.rs-dir ha-icon { --mdc-icon-size: 34px; opacity: .85; }
+.rs-dir:active:not(:disabled) ha-icon, .rs-dir.pressed ha-icon { color: var(--active); opacity: 1; }
+.rs-up { grid-area: 1 / 2; } .rs-left { grid-area: 2 / 1; } .rs-right { grid-area: 2 / 3; } .rs-down { grid-area: 3 / 2; }
+.rs-ok {
+  grid-area: 2 / 2; margin: 6%; border-radius: 50%; border: 1px solid var(--rim-soft);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--fg) 14%, var(--well)), var(--well));
+  font-size: 17px; font-weight: 750; letter-spacing: .04em;
+  box-shadow: inset 0 1px 0 var(--rim-low), 0 10px 24px -14px var(--drop);
+}
+.rs-ok:active:not(:disabled) { transform: scale(.95); background: var(--active); color: var(--active-fg); }
+
+.rs-nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.rs-key { height: 64px; border-radius: 20px; border: 1px solid var(--rim-low); background: var(--well); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 650; }
+.rs-key:active:not(:disabled) { transform: scale(.96); background: color-mix(in srgb, var(--active) 22%, var(--well)); }
+
+.rs-vol { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px; border-radius: 999px; background: color-mix(in srgb, var(--well) 60%, transparent); border: 1px solid var(--rim-low); }
+.rs-vol .rs-round { width: 50px; height: 50px; }
+.rs-vol-label { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 13px; font-weight: 650; line-height: 1.2; }
+.rs-vol-label small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.rs-vol-label small:empty { display: none; }
+.rs-seek { display: flex; gap: 8px; padding-left: 8px; border-left: 1px solid var(--rim-low); }
+.rs-seek .rs-round { width: 42px; height: 42px; }
+.rs-seek ha-icon { --mdc-icon-size: 20px; }
+
+.rs-apps { margin-top: 16px; justify-content: center; }
+.rs-extras { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+.rs-chip { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rim-low); background: transparent; font-size: 13px; font-weight: 650; }
+.rs-chip ha-icon { --mdc-icon-size: 18px; color: var(--muted); }
+.rs-chip.on { background: color-mix(in srgb, var(--active) 20%, transparent); border-color: color-mix(in srgb, var(--active) 55%, transparent); }
+.rs-chip.on ha-icon { color: var(--active); }
+.rs-error { text-align: center; margin-top: 12px; }
+dialog.remote-sheet.off .rs-pad, dialog.remote-sheet.off .rs-nav, dialog.remote-sheet.off .rs-vol { opacity: .55; }
+@media (max-width: 480px) {
+  dialog.remote-sheet { margin: auto auto 10px; border-radius: 32px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rs-round, .rs-ok, .rs-key, .rs-chip, .tv-app { transition: transform .12s, background .18s, color .18s, box-shadow .18s; }
+}
+/* Niedrige Bildschirme (Handy im Browser): alles enger, damit die Fernbedienung ohne Scrollen passt. */
+.rs-apps { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; margin-left: -4px; margin-right: -4px; padding: 0 4px; }
+.rs-apps::-webkit-scrollbar { display: none; }
+.rs-apps .tv-app { flex: none; }
+@media (max-height: 780px) {
+  dialog.remote-sheet { padding: 16px 16px 18px; }
+  .rs-pad { width: min(236px, 64vw); margin: 14px auto 2px; }
+  .rs-dir ha-icon { --mdc-icon-size: 30px; }
+  .rs-nav { margin-top: 12px; gap: 8px; }
+  .rs-key { height: 52px; border-radius: 18px; }
+  .rs-vol { margin-top: 10px; padding: 6px; }
+  .rs-vol .rs-round { width: 44px; height: 44px; }
+  .rs-seek .rs-round { width: 38px; height: 38px; }
+  .rs-apps { margin-top: 12px; }
+  .rs-extras { margin-top: 10px; }
+}

@@ -21,7 +21,8 @@ test('binäre Sensoren sprechen nach Geräteklasse', () => {
 
 test('TV-Apps heißen wie die App, nicht wie das Paket', () => {
   expect(appLabel('com.netflix.ninja')).toBe('Netflix');
-  expect(appLabel('com.iptvo.app')).toBe('Iptvo');
+  expect(appLabel('com.iptvo.app')).toBe('IPTV');
+  expect(appLabel('com.zeppelin.app')).toBe('Zeppelin');
   expect(appLabel('Live TV')).toBe('Live TV');
   expect(appLabel(undefined)).toBe('');
 });

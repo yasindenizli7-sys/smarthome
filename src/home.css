@@ -145,7 +145,7 @@ flatwhite-coffee-card, .media-card { min-height: 380px; }
 .bento > flatwhite-weather-card { order: 1; grid-column: span 8; }
 .bento > flatwhite-weather-card.full { grid-column: 1 / -1; }
 .bento > .rooms-card { order: 2; }
-.bento > .media-card { order: 3; } .bento > flatwhite-coffee-card { order: 4; } .bento > flatwhite-tv-card { order: 5; }
+.bento > .media-card { order: 3; } .bento > flatwhite-coffee-card { order: 4; } .bento > flatwhite-tv-card { order: 5; } .bento > flatwhite-remote-card { order: 5; }
 .bento > .lights-section { order: 6; }
 .bento > flatwhite-dishwasher-card { order: 7; } .bento > flatwhite-tesla-card { order: 8; } .bento > flatwhite-vacuum-card { order: 9; }
 .bento > flatwhite-camera-card { order: 10; grid-column: 1 / -1; }

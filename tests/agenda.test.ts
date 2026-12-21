@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { parseEvents, parseWhen, today, upcoming, nextEvent, nextText, dayLabel, dayDistance, timeText, timelineWindow, place, lanes, multiDay, addDays, dayOf } from '../src/agenda-data';
+import { cleanSummary, parseEvents, parseWhen, today, upcoming, nextEvent, nextText, dayLabel, dayDistance, timeText, timelineWindow, place, lanes, multiDay, addDays, dayOf } from '../src/agenda-data';
 
 /* Läuft mit TZ=Europe/Dublin (bun run test): im Winter UTC+0, im Sommer UTC+1. */
 const at = (s: string) => new Date(s).getTime();
@@ -96,4 +96,13 @@ describe('Termine', () => {
     expect(new Date(addDays(spring, 2)).getDate()).toBe(29);
     expect(new Date(addDays(spring, 2)).getHours()).toBe(0);
   });
+});
+
+test('Kopier-Zusatz „(Clone)“ verschwindet aus dem Titel', () => {
+  expect(cleanSummary('URLAUB (Clone)')).toBe('URLAUB');
+  expect(cleanSummary('Berkün hat Geburtstag (clone) ')).toBe('Berkün hat Geburtstag');
+  expect(cleanSummary('Zahnarzt (Kopie)')).toBe('Zahnarzt');
+  expect(cleanSummary('Clone Wars (Film)')).toBe('Clone Wars (Film)');
+  expect(cleanSummary('(Clone)')).toBe('Termin');
+  expect(cleanSummary(undefined)).toBe('Termin');
 });

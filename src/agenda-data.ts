@@ -43,7 +43,7 @@ export function parseEvents(response: unknown, entities: string[]): AgendaEvent[
       const allDay = s.date;
       const end = f && f.t > s.t ? f.t : allDay ? addDays(s.t, 1) : s.t;
       out.push({
-        cal, summary: String(e.summary || 'Termin').trim() || 'Termin', start: s.t, end, allDay,
+        cal, summary: cleanSummary(e.summary), start: s.t, end, allDay,
         location: typeof e.location === 'string' && e.location.trim() ? e.location.trim() : undefined,
         description: typeof e.description === 'string' && e.description.trim() ? e.description.trim() : undefined,
       });
@@ -150,4 +150,8 @@ export function lanes(events: AgendaEvent[]) {
     if (lane < 0) { lane = ends.length; ends.push(e.end); } else ends[lane] = e.end;
     return lane;
   });
+}
+/** Titel ohne Kopier-Zusatz, den manche Kalender-Apps beim Duplizieren anhängen („… (Clone)“, „… (Kopie)“). */
+export function cleanSummary(raw: unknown) {
+  return String(raw || '').replace(/\s*\((?:clone|copy|kopie)\)\s*$/i, '').trim() || 'Termin';
 }

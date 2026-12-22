@@ -25,6 +25,9 @@ describe('climate tile', () => {
     expect(climateStatus(ac('cool',{hvac_action:'idle',temperature:24}))).toBe('Ruht');
     expect(climateStatus(ac('off'))).toBe('Aus');
     expect(climateStatus(ac('unavailable'))).toBe('Nicht verfügbar');
+    expect(climateStatus(ac('auto',{hvac_action:'heating',temperature:18.5,preset_mode:'eco'}))).toBe('Eco · Heizt auf 18,5°');
+    expect(climateStatus(ac('auto',{hvac_action:'idle',temperature:18.5,preset_mode:'eco'}))).toBe('Eco · Ruht');
+    expect(climateStatus(ac('auto',{hvac_action:'idle',temperature:21,preset_mode:'Alternative 1'}))).toBe('Ruht');
     // Ohne hvac_action (Fußbodenheizung) entscheidet der Heiz-Sensor.
     expect(climateStatus(ac('heat_cool',{temperature:21}),true)).toBe('Heizt auf 21°');
     expect(climateStatus(ac('heat_cool',{temperature:21}),false)).toBe('Ruht');

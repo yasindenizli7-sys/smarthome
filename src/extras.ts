@@ -715,7 +715,7 @@ export interface ControlItem {
 }
 export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[]; }
 
-type ControlRow = { item: ControlItem; row: HTMLElement; state: HTMLElement; control?: HTMLButtonElement; value?: HTMLElement; down?: HTMLButtonElement; up?: HTMLButtonElement; select?: HTMLSelectElement; armed: number; timer?: ReturnType<typeof setTimeout> };
+type ControlRow = { item: ControlItem; row: HTMLElement; state: HTMLElement; /** Symbol-Knopf: zeigt bei Mediaplayern (z. B. Spielkonsole) das Cover */ pic?: HTMLElement; control?: HTMLButtonElement; value?: HTMLElement; down?: HTMLButtonElement; up?: HTMLButtonElement; select?: HTMLSelectElement; armed: number; timer?: ReturnType<typeof setTimeout> };
 const TOGGLE = new Set(['switch', 'input_boolean', 'light', 'fan', 'automation', 'siren', 'lock']);
 const NUMBER = new Set(['number', 'input_number']);
 const SELECT = new Set(['select', 'input_select']);
@@ -760,7 +760,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const state = el('div', 'app-state');
       info.append(name, state);
       row.append(ic, info);
-      const r: ControlRow = { item, row, state, armed: 0 };
+      const r: ControlRow = { item, row, state, armed: 0, ...(domain === 'media_player' ? { pic: ic } : {}) };
       if (TOGGLE.has(domain) && !item.readonly && !(domain === 'siren' && item.action)) {
         const b = el('button', 'switch'); b.type = 'button'; b.append(el('span', 'knob'));
         b.addEventListener('click', () => this.toggle(r));
@@ -851,6 +851,16 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : domain === 'script' && e!.state === 'on' ? 'Läuft …' : sub ? sub : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' && domain !== 'siren' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : '');
         r.row.classList.toggle('unavailable', !usable);
         if (r.control) (r.control as HTMLButtonElement).disabled = !live || !usable;
+        continue;
+      }
+      if (domain === 'media_player') {
+        /* Spielkonsole oder Player: beim Spielen Titel und Cover (z. B. PS5 über PlayStation Network), sonst An/Aus. */
+        const playing = ok && e!.state === 'playing';
+        const title = playing ? String(e!.attributes.media_title || '').trim() : '';
+        setText(r.state, !ok ? 'Nicht verfügbar' : title ? `Spielt · ${title}` : this.reading(r.item.entity, e!.state, ''));
+        const pic = playing && typeof e!.attributes.entity_picture === 'string' ? e!.attributes.entity_picture : '';
+        if (r.pic) { r.pic.style.backgroundImage = pic ? `url("${pic.replace(/"/g, '%22')}")` : ''; r.pic.classList.toggle('pic', !!pic); }
+        r.row.classList.toggle('on', ok && !['off', 'standby'].includes(e!.state));
         continue;
       }
       if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : binaryText(domain === 'binary_sensor' ? e!.attributes.device_class : undefined, on)) : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));

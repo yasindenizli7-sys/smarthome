@@ -100,7 +100,7 @@ describe('Termine', () => {
 
 test('Kopier-Zusatz „(Clone)“ verschwindet aus dem Titel', () => {
   expect(cleanSummary('URLAUB (Clone)')).toBe('URLAUB');
-  expect(cleanSummary('Berkün hat Geburtstag (clone) ')).toBe('Berkün hat Geburtstag');
+  expect(cleanSummary('Mia hat Geburtstag (clone) ')).toBe('Mia hat Geburtstag');
   expect(cleanSummary('Zahnarzt (Kopie)')).toBe('Zahnarzt');
   expect(cleanSummary('Clone Wars (Film)')).toBe('Clone Wars (Film)');
   expect(cleanSummary('(Clone)')).toBe('Termin');

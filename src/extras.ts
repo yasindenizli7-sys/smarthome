@@ -1053,6 +1053,19 @@ type PlayerNodes = {
   volume: HTMLInputElement; mute: HTMLButtonElement;
 };
 
+/**
+ * Kann ▶ etwas starten? Ohne aktives Spotify-Connect-Gerät meldet HA kein „Abspielen“ (supported_features ohne PLAY)
+ * und keine Geräteliste – dann liefe der Befehl still ins Leere (HA: „does not support action media_play“).
+ * Fehlt supported_features ganz, wird wie bisher gesendet.
+ */
+export function spotifyCanStart(e: Entity | undefined) {
+  if (!e || !valid(e.state)) return false;
+  if (e.state === 'playing' || e.state === 'paused') return true;
+  const f = num(e.attributes.supported_features);
+  if (f === undefined || (f & 16384) !== 0) return true;
+  return Array.isArray(e.attributes.source_list) && e.attributes.source_list.length > 0;
+}
+
 /** Now Playing mit Cover, Zeitleiste, Zurück / Pause / Weiter, Zufall, Wiederholen, Lautstärke und Gerät. */
 class SpotifyPlayer {
   n: PlayerNodes;
@@ -1105,6 +1118,7 @@ class SpotifyPlayer {
   private toggle() {
     const e = this.e();
     const playing = e?.state === 'playing';
+    if (!playing && !spotifyCanStart(e)) { this.render(); return; }
     this.pendingPlay = { want: !playing, until: Date.now() + 6000 };
     if (playing) this.svc('media_pause');
     else if (e && e.state !== 'paused' && this.n.source.value) { this.svc('select_source', { source: this.n.source.value }); setTimeout(() => this.svc('media_play'), 1200); }
@@ -1140,7 +1154,8 @@ class SpotifyPlayer {
     this.n.root.classList.toggle('idle', !hasTrack);
     this.n.root.classList.toggle('playing', playing);
     setText(this.n.title, !e ? 'Spotify nicht gefunden' : hasTrack ? String(a.media_title) : 'Gerade läuft nichts');
-    setText(this.n.artist, hasTrack ? [a.media_artist, a.media_album_name].filter(Boolean).join(' · ') : 'Tippe auf ▶ zum Weiterhören oder wähle unten eine Playlist');
+    const startable = spotifyCanStart(e);
+    setText(this.n.artist, hasTrack ? [a.media_artist, a.media_album_name].filter(Boolean).join(' · ') : online && !startable ? 'Kein Spotify-Gerät aktiv – wähle unten eine Playlist oder öffne Spotify kurz am Handy' : 'Tippe auf ▶ zum Weiterhören oder wähle unten eine Playlist');
     const pic = hasTrack ? String(a.entity_picture || '') : '';
     if (pic !== this.lastArt) {
       this.lastArt = pic;
@@ -1166,7 +1181,7 @@ class SpotifyPlayer {
     this.n.play.title = this.n.play.getAttribute('aria-label')!;
     const live = hasTrack && online;
     for (const b of [this.n.prev, this.n.next, this.n.shuffle, this.n.repeat, this.n.mute]) b.disabled = !live;
-    this.n.play.disabled = !online;
+    this.n.play.disabled = !online || (!playing && !startable);
     this.n.volume.disabled = !live;
     this.n.shuffle.classList.toggle('on', !!a.shuffle);
     this.n.shuffle.setAttribute('aria-pressed', String(!!a.shuffle));

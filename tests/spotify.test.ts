@@ -4,7 +4,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 GlobalRegistrator.register({ url: 'http://localhost/' });
 afterAll(() => GlobalRegistrator.unregister());
 afterEach(() => document.body.replaceChildren());
-const { FlatwhiteSpotifyCard, clock, playhead } = await import('../src/extras');
+const { FlatwhiteSpotifyCard, clock, playhead, spotifyCanStart } = await import('../src/extras');
 if (!customElements.get('flatwhite-spotify-card')) customElements.define('flatwhite-spotify-card', FlatwhiteSpotifyCard);
 
 test('Zeitanzeige', () => {
@@ -56,4 +56,24 @@ test('Ohne laufenden Song: nur Abspielen ist bedienbar', () => {
   const { q } = mount('idle', { source_list: ['Wohnzimmer'] });
   expect(q('Abspielen').disabled).toBe(false);
   expect(q('Nächster Song').disabled).toBe(true);
+});
+
+test('Ohne aktives Spotify-Gerät: ▶ gesperrt mit Hinweis, kein Befehl ins Leere', () => {
+  const { q, calls, card } = mount('idle', { supported_features: 2048, source_list: null });
+  const play = q('Abspielen');
+  expect(play.disabled).toBe(true);
+  play.click();
+  expect(calls).toEqual([]);
+  expect(card.shadowRoot!.querySelector('.sp-now-artist')!.textContent).toContain('Kein Spotify-Gerät aktiv');
+});
+
+test('Spotify startbar: abspielend, pausiert, mit PLAY-Funktion oder mit Geräteliste', () => {
+  const e = (state: string, attributes: Record<string, unknown>) => ({ entity_id: 'media_player.spotify', state, attributes }) as any;
+  expect(spotifyCanStart(e('paused', { supported_features: 2048 }))).toBe(true);
+  expect(spotifyCanStart(e('idle', { supported_features: 2048 | 16384 }))).toBe(true);
+  expect(spotifyCanStart(e('idle', { supported_features: 2048, source_list: ['iPhone'] }))).toBe(true);
+  expect(spotifyCanStart(e('idle', {}))).toBe(true);
+  expect(spotifyCanStart(e('idle', { supported_features: 2048 }))).toBe(false);
+  expect(spotifyCanStart(e('unavailable', {}))).toBe(false);
+  expect(spotifyCanStart(undefined)).toBe(false);
 });

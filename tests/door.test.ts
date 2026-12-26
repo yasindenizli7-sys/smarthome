@@ -224,3 +224,33 @@ describe('Eingang: schmal, solange nichts los ist', () => {
     card.remove();
   });
 });
+
+describe('Eingang: eigene Standbild-Kamera (still)', () => {
+  test('Standbild kommt von „still“, Alter aus dem timestamp, Antippen bleibt Live', async () => {
+    const { FlatwhiteDoorCard, shotTime } = await import('../src/extras');
+    if (!customElements.get('flatwhite-door-card')) customElements.define('flatwhite-door-card', FlatwhiteDoorCard);
+    const cap = captureImages();
+    try {
+      const h = hass();
+      h.states['camera.snap'] = ent('camera.snap', 'idle', { entity_picture: '/api/camera_proxy/camera.snap?token=s', timestamp: Math.round((Date.now() - 40000) / 1000) });
+      const card = document.createElement('flatwhite-door-card') as InstanceType<typeof FlatwhiteDoorCard>;
+      document.body.append(card);
+      card.setConfig({ doors: [{ name: 'Wohnungstür', camera: 'camera.live', still: 'camera.snap' }] });
+      card.hass = h;
+      const live = card.shadowRoot!.querySelector('.snapshot') as HTMLElement;
+      const src = (i: HTMLImageElement) => i.getAttribute('src') || '';
+      expect(cap.made.some(i => src(i).startsWith('/api/camera_proxy/camera.live'))).toBe(false);
+      const snap = cap.made.find(i => src(i).startsWith('/api/camera_proxy/camera.snap'))!;
+      snap.dispatchEvent(new Event('load'));
+      const tag = live.querySelector('.live-tag') as HTMLElement;
+      expect(tag.textContent).toBe('40 s');
+      expect(tag.classList.contains('stale')).toBe(false);
+      expect(live.getAttribute('aria-label')).toBe('Wohnungstür live ansehen');
+      card.remove();
+    } finally { cap.restore(); }
+    // ohne brauchbaren Zeitstempel: jetzt
+    expect(shotTime(undefined, 5e12)).toBe(5e12);
+    expect(shotTime({ attributes: { timestamp: 'x' } } as any, 5e12)).toBe(5e12);
+    expect(shotTime({ attributes: { timestamp: 4e9 } } as any, 1e12)).toBe(1e12);
+  });
+});

@@ -197,6 +197,12 @@ export class FlatwhiteBoilerCard extends ExtraCard<BoilerConfig> {
 
 /* ───────────────────────── Haustür / Klingel ───────────────────────── */
 
+/** Wann ein Standbild aufgenommen wurde: aus dem `timestamp`-Attribut (Unix-Sekunden, z. B. ring-mqtt), sonst jetzt. */
+export function shotTime(e: Entity | undefined, now: number) {
+  const t = Number(e?.attributes?.timestamp);
+  return Number.isFinite(t) && t > 1e9 && t < 1e10 && t * 1000 <= now + 5000 ? Math.min(now, t * 1000) : now;
+}
+
 export interface DoorConfig {
   name: string;
   camera?: string;
@@ -210,6 +216,9 @@ export interface DoorConfig {
   ring_photo?: string;
   /** Kamera mit dem gespeicherten Foto der letzten Bewegung */
   motion_photo?: string;
+  /** Kamera nur für das Standbild (z. B. ring-mqtt „Snapshot“), wenn die Live-Kamera selbst keins liefert.
+   *  Antippen öffnet weiter das Live-Bild von `camera`; ein `timestamp`-Attribut (Sekunden) gibt das Alter des Bilds an. */
+  still?: string;
   /** Standbild alle n Sekunden erneuern, solange die Karte zu sehen ist (Standard 15, 0 = nur beim Öffnen) */
   refresh?: number;
 }
@@ -384,14 +393,15 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
   }
   /** Neues Standbild im Hintergrund laden und erst tauschen, wenn es da ist: kein Flackern, und bei einem Fehler bleibt das letzte. */
   private fetchStill(r: DoorRow) {
-    const pic = this.e(r.config.camera)?.attributes.entity_picture as string | undefined;
+    const source = this.e(r.config.still ?? r.config.camera);
+    const pic = source?.attributes.entity_picture as string | undefined;
     if (!pic || !r.shot) return;
     const every = Math.max(0, r.config.refresh ?? 15) * 1000;
     r.still.busy = true;
     const im = el('img'); im.alt = '';
     im.addEventListener('load', () => {
       const now = Date.now();
-      r.still = { ok: now, fails: 0, next: every ? now + every : Infinity, busy: false };
+      r.still = { ok: shotTime(this.e(r.config.still ?? r.config.camera), now), fails: 0, next: every ? now + every : Infinity, busy: false };
       r.img?.replaceWith(im); r.img = im;
       r.shot!.classList.remove('missing', 'from-live');
       this.showAge(r, now);
@@ -430,7 +440,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     const since = r.still.ok ?? r.frame?.t;
     const age = since === undefined ? undefined : now - since;
     r.tag.hidden = !live && age === undefined;
-    r.tag.classList.toggle('stale', !live && age !== undefined && age > 60000);
+    r.tag.classList.toggle('stale', !live && age !== undefined && age > (r.config.still ? 180000 : 60000));
     setText(r.tag, live ? 'LIVE' : age === undefined ? '' : ageText(age));
     setAttr(r.tag, 'title', live ? 'Live-Bild' : age === undefined ? '' : r.still.ok === undefined ? `Letztes Live-Bild von vor ${ageText(age)}` : `Standbild von vor ${ageText(age)}`);
   }
@@ -524,7 +534,7 @@ export class FlatwhiteDoorCard extends ExtraCard<DoorsConfig> {
     const now = Date.now();
     const quiet = this.quiet();
     for (const r of this.rows) {
-      const cam = this.e(r.config.camera);
+      const cam = this.e(r.config.still ?? r.config.camera);
       /* erstes Standbild gleich, nicht erst beim nächsten Takt */
       if (!quiet && r.shot && r.still.ok === undefined && r.still.fails === 0 && !r.still.busy && cam?.attributes.entity_picture && this.live?.row !== r) this.fetchStill(r);
       const ring = this.e(r.config.ring);

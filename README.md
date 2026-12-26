@@ -65,6 +65,7 @@ doors:
       ring_photo: camera.haustur_klingeln     # optional: gespeichertes Foto (z. B. Local File)
       motion_photo: camera.haustur_bewegung   # optional
       refresh: 15                             # optional: Standbild alle 15 s (0 = nur beim Öffnen)
+      still: camera.haustur_snapshot          # optional: eigene Standbild-Kamera (z. B. ring-mqtt), Live bleibt `camera`
 appliances:
   room: kuche
   price: input_number.strompreis

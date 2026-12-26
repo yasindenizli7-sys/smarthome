@@ -78,7 +78,7 @@ export function detectSetup(hass: Hass | undefined, config: Record<string, any> 
   const agenda = findAgenda(hass);
   add('agenda', agenda, 'Termine', agenda ? `${agenda.calendars.length} ${agenda.calendars.length === 1 ? 'Kalender' : 'Kalender'} in der Übersicht` : '', 'mdi:calendar-month-outline');
   const games = findGames(hass);
-  add('games', games, 'Spielkonsole', games ? `${games.map(g => g.name).join(', ')}: Spiel und Cover beim Spielen` : '', 'mdi:sony-playstation');
+  add('games', games, 'Spielkonsole', games ? `${games.map(g => g.name).join(', ')}: Spiel und Cover beim Spielen` : '', 'mdi:gamepad-variant');
   const remote = findRemote(hass);
   add('remote', remote, 'Fernbedienung', remote ? `${remote.name}: große Fernbedienung zum Antippen` : '', 'mdi:remote-tv');
   add('health', { room: 'home' }, 'Systemstatus', 'Erreichbarkeit, schwache Batterien, Updates und Backup', 'mdi:shield-check-outline');

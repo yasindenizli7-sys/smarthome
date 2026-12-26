@@ -1,5 +1,7 @@
 # Flatwhite DE
 
+[![Prüfen](https://github.com/yasindenizli7-sys/smarthome/actions/workflows/ci.yml/badge.svg)](https://github.com/yasindenizli7-sys/smarthome/actions/workflows/ci.yml)
+
 Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) (MIT, © 2026 Fabio Petriccione) für Home Assistant, erweitert um:
 
 - **Komplett deutsche Oberfläche**: Datum, Zahlen mit Komma und alle Texte
@@ -19,6 +21,8 @@ Deutsche Fassung von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha) 
 1. HACS → ⋮ → **Benutzerdefinierte Repositories** → URL dieses Repos, Typ **Dashboard**
 2. „Flatwhite DE“ suchen → **Herunterladen**
 3. Im Dashboard eine Karte `type: custom:flatwhite-home-card` anlegen
+
+Ohne weitere Angaben findet die Karte Räume, Lichter, Medien, Heizung, Kameras, Strom, Wetter und Geräte selbst. Was sie darüber hinaus erkennt (Warmwasser, Klingel und Tür, Kalender, Spielkonsolen, Fernbedienung, Systemstatus), schlägt der **Einrichtungsassistent** vor: Admins sehen in der Übersicht „Neu gefunden“, wählen per Häkchen aus und tippen *Übernehmen*. Gespeichert wird in genau diese Karte; vorhandene Einstellungen werden nie überschrieben. Bei YAML-Dashboards (oder mehreren Flatwhite-Karten) zeigt der Assistent den Text zum Einfügen. *Später* blendet den Hinweis aus, bis etwas Neues dazukommt.
 
 ## Zusätzliche Optionen (Auszug)
 
@@ -132,9 +136,30 @@ Der Systemstatus lässt Handys, Laptops und in HA ausgeblendete Batterien weg; �
 
 Die Termine gibt es auch als eigene Karte (`type: custom:flatwhite-agenda-card` mit denselben Optionen). Für iCloud empfiehlt sich die CalDAV-Integration mit einem app-spezifischen Passwort (`https://caldav.icloud.com`): sie braucht keine Zwei-Faktor-Bestätigung.
 
-## Bauen
+### Übersicht kompakt, Einstellungen zum Antippen
+
+```yaml
+compact: true                       # kleinere Kacheln, Wetter mit 4 Tagen, Termine als kurze Liste
+overview_when_active: [tv, boiler]  # diese Karten erscheinen in der Übersicht nur, solange sie laufen
+controls:
+  - room: home
+    title: Schnellzugriff
+    tiles: true        # Schalter und Knöpfe als Kacheln: die ganze Kachel schaltet
+    order: -1          # Reihenfolge in der Übersicht (kleiner = weiter oben)
+  - room: eingang
+    title: Klingel & Bewegung
+    fold: true         # zugeklappt mit Zusammenfassung („2 von 3 an“); Antippen öffnet die ganze Liste
+    wide: true         # über die volle Breite
+    items: [...]
+```
+
+## Bauen und prüfen
 
 `bun install && bun run build` ergibt `dist/flatwhite-de.js`.
+
+- `bun run check`: Typprüfung (TypeScript, `strict`)
+- `bun run test`: über 400 Tests mit einem ausgedachten Zuhause, ohne echtes Home Assistant
+- Jeder Push läuft durch dieselben Prüfungen auf GitHub; dazu wird geprüft, dass `dist/` zum Quellcode passt.
 
 ## Lizenz und Rechte
 

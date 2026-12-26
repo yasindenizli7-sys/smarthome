@@ -715,7 +715,9 @@ export interface ControlItem {
 }
 export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[];
   /** Kacheln statt Liste (z. B. Schnellzugriff in der Übersicht): ganze Kachel schaltet, Auswahl öffnet die Liste des Telefons. */
-  tiles?: boolean; }
+  tiles?: boolean;
+  /** Zugeklappt (z. B. Einstellungen): eine kleine Kachel mit Zusammenfassung; antippen öffnet die ganze Liste in einem Fenster. */
+  fold?: boolean; }
 
 type ControlRow = { item: ControlItem; row: HTMLElement; state: HTMLElement; /** Symbol-Knopf: zeigt bei Mediaplayern (z. B. Spielkonsole) das Cover */ pic?: HTMLElement; control?: HTMLButtonElement; value?: HTMLElement; down?: HTMLButtonElement; up?: HTMLButtonElement; select?: HTMLSelectElement; armed: number; timer?: ReturnType<typeof setTimeout> };
 const TOGGLE = new Set(['switch', 'input_boolean', 'light', 'fan', 'automation', 'siren', 'lock']);
@@ -726,13 +728,18 @@ const DEFAULT_ICON: Record<string, string> = { switch: 'mdi:toggle-switch-outlin
 
 export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
   private rows: ControlRow[] = [];
+  private sheet?: HTMLDialogElement;
+  private summary?: HTMLElement;
   setConfig(config: ControlsConfig) {
     if (!config?.items?.length) throw new Error('Bitte mindestens einen Eintrag angeben.');
     this.config = { ...config };
     this.build();
     this.update();
   }
-  disconnectedCallback() { for (const r of this.rows) if (r.timer) clearTimeout(r.timer); }
+  disconnectedCallback() { for (const r of this.rows) if (r.timer) clearTimeout(r.timer); this.closeFold(); }
+  /** Zugeklappt: das Fenster mit der ganzen Liste öffnen bzw. schließen. */
+  openFold() { const d = this.sheet; if (!d || d.open) return; if (typeof d.showModal === 'function') { try { d.showModal(); } catch { d.setAttribute('open', ''); } } else d.setAttribute('open', ''); this.card?.setAttribute('aria-expanded', 'true'); }
+  closeFold() { const d = this.sheet; if (!d) return; if (d.open && typeof d.close === 'function') d.close(); d.removeAttribute('open'); this.card?.setAttribute('aria-expanded', 'false'); }
   private label(item: ControlItem) {
     if (item.name) return item.name;
     const e = this.e(item.entity);
@@ -745,6 +752,9 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
     const titles = el('div', 'titles');
     titles.append(el('h2', 'title', this.config.title || 'Steuerung'));
     head.append(glyph, titles);
+    const fold = !!this.config.fold && !this.config.tiles;
+    this.classList.toggle('folded', fold);
+    this.sheet = undefined; this.summary = undefined;
     const tiles = !!this.config.tiles;
     if (tiles) card.lang = 'de'; /* für die Silbentrennung langer Namen */
     const list = el('div', tiles ? 'ctl-list tiles' : 'ctl-list');
@@ -756,7 +766,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       const ic = el('button', 'app-icon'); ic.type = 'button'; ic.append(icon(item.icon || DEFAULT_ICON[domain] || 'mdi:circle-outline'));
       ic.setAttribute('aria-label', 'Details');
       /* Lichter mit Helligkeit oder Farben öffnen das Lichtfenster (Symbol und Name), alles andere das HA-Fenster. */
-      const details = () => { const e = this.e(item.entity); if (hasLightSheet(e)) openLightSheet(ic, this.data, item.entity, this.label(item), { dark: this.getAttribute('appearance') === 'dark', onyx: this.getAttribute('data-finish') === 'onyx' }); else moreInfo(this, item.entity); };
+      const details = () => { const e = this.e(item.entity); if (hasLightSheet(e)) openLightSheet(ic, this.data, item.entity, this.label(item), { dark: this.getAttribute('appearance') === 'dark', onyx: this.getAttribute('data-finish') === 'onyx' }); else { this.closeFold(); moreInfo(this, item.entity); } };
       ic.addEventListener('click', details);
       const info = el('div', 'app-info');
       if (domain === 'light') { info.classList.add('opens'); info.addEventListener('click', details); }
@@ -801,7 +811,47 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       this.rows.push(r);
       (row as any)._name = name;
     }
-    card.append(head, list);
+    if (fold) this.buildFold(card, head, titles, list);
+    else card.append(head, list);
+  }
+  /** Zugeklappt: Kachel (ganze Fläche öffnet) und Fenster mit Kopf, Schließen-Knopf und der Liste. */
+  private buildFold(card: HTMLElement, head: HTMLElement, titles: HTMLElement, list: HTMLElement) {
+    const title = this.config.title || 'Steuerung';
+    card.classList.add('folded'); card.lang = 'de';
+    card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-haspopup', 'dialog'); card.setAttribute('aria-expanded', 'false');
+    this.summary = el('p', 'status fold-sum'); titles.append(this.summary);
+    const chev = el('span', 'fold-chev'); chev.append(icon('mdi:chevron-right')); head.append(chev);
+    const d = el('dialog', 'ctl-sheet') as HTMLDialogElement; d.setAttribute('aria-label', title);
+    const sh = el('div', 'sheet-head');
+    const b = el('div', 'badge'); b.append(icon(this.config.icon || 'mdi:tune-variant'));
+    sh.append(b, el('h2', 'title', title), button('Schließen', 'mdi:close', () => this.closeFold(), 'round sheet-close'));
+    d.append(sh, list);
+    /* Daneben tippen schließt. (Vor dem HA-Fenster mit Details schließt es sich auch, siehe details.) */
+    d.addEventListener('click', (ev) => { if (ev.target !== d) return; const r = d.getBoundingClientRect(), x = (ev as MouseEvent).clientX, y = (ev as MouseEvent).clientY; if (r.width && (x < r.left || x > r.right || y < r.top || y > r.bottom)) this.closeFold(); });
+    d.addEventListener('close', () => this.card?.setAttribute('aria-expanded', 'false'));
+    this.sheet = d;
+    card.append(head, d);
+    card.addEventListener('click', (ev) => { if (d.contains(ev.target as Node)) return; this.openFold(); });
+    card.addEventListener('keydown', (ev) => { if (ev.target !== card || (ev.key !== 'Enter' && ev.key !== ' ')) return; ev.preventDefault(); this.openFold(); });
+  }
+  /** Zugeklappt: was in der Kachel steht – Schalter („3 von 5 an“), sonst die ersten Werte; Ausfälle zuerst. */
+  private foldSummary() {
+    if (!this.summary) return;
+    let on = 0, n = 0, bad = 0; const vals: string[] = [];
+    for (const r of this.rows) {
+      const id = r.item.entity, domain = id.split('.')[0], e = this.e(id);
+      if (!e || e.state === 'unavailable') { bad++; continue; }
+      if (PRESS.has(domain) || (domain === 'siren' && r.item.action)) continue;
+      if (TOGGLE.has(domain) && !r.item.readonly) { n++; if (['on', 'unlocked', 'open'].includes(e.state)) on++; continue; }
+      const v = (r.value?.textContent || (r.select ? german(e.state) : r.state.textContent) || '').trim();
+      if (v && v !== '—' && vals.length < 2) vals.push(`${this.label(r.item)} ${v}`);
+    }
+    const parts: string[] = [];
+    if (bad) parts.push(`${bad} nicht erreichbar`);
+    if (n) parts.push(on === n ? (n === 1 ? 'An' : `Alle ${n} an`) : !on ? (n === 1 ? 'Aus' : `Alle ${n} aus`) : `${on} von ${n} an`);
+    parts.push(...vals.slice(0, n ? 1 : 2));
+    setText(this.summary, parts.join(' · ') || `${this.rows.length} ${this.rows.length === 1 ? 'Eintrag' : 'Einträge'}`);
+    this.card?.classList.toggle('warn', bad > 0);
   }
   private toggle(r: ControlRow) {
     const id = r.item.entity, domain = id.split('.')[0];
@@ -882,7 +932,12 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       }
       if (!r.armed) setText(r.state, !ok ? 'Nicht verfügbar' : TOGGLE.has(domain) || domain === 'binary_sensor' ? (e!.state === 'locked' ? 'Verriegelt' : e!.state === 'unlocked' ? 'Entriegelt' : binaryText(domain === 'binary_sensor' ? e!.attributes.device_class : undefined, on)) : NUMBER.has(domain) ? '' : SELECT.has(domain) ? '' : this.reading(r.item.entity, e!.state, unit));
       if (r.control) { r.control.classList.toggle('on', on); r.control.setAttribute('aria-pressed', String(on)); r.control.disabled = !live || !ok; }
-      if (r.value && domain === 'input_datetime') {
+      if (r.value && domain === 'input_datetime' && e?.attributes.has_date) {
+        /* Mit Datum (z. B. „zuletzt geklingelt“): Zeitpunkt anzeigen statt Plus/Minus in 30-Minuten-Schritten. */
+        r.value.parentElement!.hidden = true;
+        r.state.hidden = false;
+      } else if (r.value && domain === 'input_datetime') {
+        r.value.parentElement!.hidden = false;
         const t = /^(\d\d):(\d\d)/.exec(e?.state || '');
         setText(r.value, t ? `${t[1]}:${t[2]}` : '—');
         r.down!.disabled = r.up!.disabled = !live || !t;
@@ -903,6 +958,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         if (this.config.tiles) { r.state.hidden = false; setText(r.state, ok ? german(e!.state) : 'Nicht verfügbar'); } else r.state.hidden = true;
       }
     }
+    this.foldSummary();
   }
 }
 

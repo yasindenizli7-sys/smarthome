@@ -652,3 +652,10 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 .bento.compact .klima-name { font-size: 14px; }
 .bento.compact .klima-temp { font-size: 28px; padding-top: 2px; }
 .bento.compact .klima-detail { font-size: 12px; }
+
+/* Zugeklappte Einstellungs-Karten (fold): klein, auf dem Handy zwei nebeneinander. */
+.bento.room-page > flatwhite-controls-card.folded { grid-column: span 4; }
+@container (max-width: 1060px) { .bento.room-page > flatwhite-controls-card.folded { grid-column: span 6; } }
+@container (max-width: 680px) { .bento.bento.room-page > flatwhite-controls-card.folded { grid-column: span 6; } }
+/* Eine einzelne zugeklappte Karte (wide: true) nimmt die ganze Zeile. */
+.bento.bento.room-page > flatwhite-controls-card.folded.wide { grid-column: 1 / -1; }

@@ -571,3 +571,35 @@ button.bal-cv:active { transform: scale(.97); }
 /* ───────── Termine knapp (compact) ───────── */
 .ag-compact .ag-today, .ag-compact .ag-legend { display: none; }
 .ag-compact .ag-list { gap: 8px; }
+
+/* ───────── Zugeklappt (fold: true): Kachel mit Zusammenfassung, Liste im Fenster ───────── */
+.extra.folded { cursor: pointer; gap: 0; padding: 16px; -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+.extra.folded:active { transform: scale(.98); }
+.extra.folded:focus-visible { outline: 3px solid var(--focus, #7aa7ff); outline-offset: 2px; }
+.folded > header .title { font-size: 17px; line-height: 1.2; }
+.fold-sum { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; }
+.folded.warn .fold-sum { color: var(--hot); }
+.fold-chev { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--well); color: var(--muted); }
+.fold-chev ha-icon { --mdc-icon-size: 20px; }
+/* Schmal (zwei Kacheln nebeneinander auf dem Handy): Symbol und Pfeil oben, Titel darunter. */
+@container (max-width: 260px) {
+  .folded > header { flex-wrap: wrap; align-items: flex-start; row-gap: 12px; }
+  .folded > header .titles { flex-basis: 100%; order: 3; }
+  .folded > header .fold-chev { order: 2; margin-left: auto; }
+  .folded > header .title { font-size: 15.5px; hyphens: auto; -webkit-hyphens: auto; }
+}
+.ctl-sheet {
+  width: min(460px, calc(100vw - 20px)); max-height: calc(100dvh - 40px); overflow: auto; overscroll-behavior: contain;
+  padding: 18px; border-radius: 28px; border: 1px solid var(--rim-soft); color: var(--fg); cursor: default; text-align: left;
+  background: var(--glass-strong); backdrop-filter: blur(28px) saturate(1.4); -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  box-shadow: inset 0 1px 0 var(--rim-low), 0 28px 70px -20px var(--drop);
+}
+.ctl-sheet:focus, .ctl-sheet:focus-visible { outline: none; }
+.ctl-sheet::backdrop { background: rgba(8, 10, 14, .46); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ctl-sheet .sheet-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.ctl-sheet .sheet-head .title { flex: 1; min-width: 0; font-size: 20px; }
+.ctl-sheet .ctl-list { display: flex; flex-direction: column; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ctl-sheet[open] { animation: ctl-sheet-in .22s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes ctl-sheet-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+}

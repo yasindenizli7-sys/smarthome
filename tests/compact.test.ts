@@ -110,3 +110,65 @@ describe('Übersicht: Karten nur, solange sie aktiv sind', () => {
     expect(root.querySelector<HTMLElement>('.bento > [data-key="boiler"]')!.classList.contains('idle-away')).toBe(false);
   });
 });
+
+describe('Einstellungen zugeklappt (fold)', () => {
+  const setup = (calls: unknown[][] = []) => {
+    const card = document.createElement('flatwhite-controls-card') as any;
+    card.setConfig({ title: 'Klingel & Bewegung', fold: true, items: [
+      { entity: 'input_boolean.push', name: 'Push bei Bewegung' },
+      { entity: 'switch.bewegung', name: 'Bewegung' },
+      { entity: 'siren.gong', name: 'Gong testen', action: 'Abspielen' },
+      { entity: 'input_datetime.zuletzt', name: 'Zuletzt geklingelt' },
+      { entity: 'number.lautstaerke', name: 'Klingelton' },
+    ] });
+    document.body.append(card);
+    card.hass = hass([
+      ent('input_boolean.push', 'on'), ent('switch.bewegung', 'off'), ent('siren.gong', 'off'),
+      ent('input_datetime.zuletzt', '2026-12-24 12:53:00', { has_date: true, has_time: true }),
+      ent('number.lautstaerke', '8', { min: 0, max: 11, step: 1 }),
+    ], calls);
+    return { card, root: card.shadowRoot as ShadowRoot };
+  };
+
+  test('Kachel fasst zusammen: Schalter zählen (Gong nicht), dazu der erste Wert', () => {
+    const { card, root } = setup();
+    expect(card.classList.contains('folded')).toBe(true);
+    const sum = root.querySelector('.fold-sum')!.textContent!;
+    expect(sum.startsWith('1 von 2 an · ')).toBe(true);
+    expect(sum).toContain('Zuletzt geklingelt');
+    // Die Liste liegt im (noch geschlossenen) Fenster, nicht in der Kachel.
+    const dlg = root.querySelector<HTMLDialogElement>('dialog.ctl-sheet')!;
+    expect(dlg.open).toBe(false);
+    expect(dlg.querySelectorAll('.ctl').length).toBe(5);
+  });
+
+  test('antippen öffnet das Fenster, Schließen-Knopf schließt; Schalten im Fenster öffnet es nicht neu', () => {
+    const calls: unknown[][] = [];
+    const { root } = setup(calls);
+    const article = root.querySelector<HTMLElement>('article.folded')!;
+    const dlg = root.querySelector<HTMLDialogElement>('dialog.ctl-sheet')!;
+    article.querySelector<HTMLElement>('header')!.click();
+    expect(dlg.open).toBe(true);
+    expect(article.getAttribute('aria-expanded')).toBe('true');
+    dlg.querySelector<HTMLButtonElement>('.switch')!.click();
+    expect(calls.at(-1)?.slice(0, 2)).toEqual(['homeassistant', 'toggle']);
+    dlg.querySelector<HTMLButtonElement>('.sheet-close')!.click();
+    expect(dlg.open).toBe(false);
+  });
+
+  test('Datum mit Uhrzeit: Zeitpunkt statt Plus/Minus', () => {
+    const { root } = setup();
+    const row = [...root.querySelectorAll<HTMLElement>('.ctl')].find(r => r.textContent!.includes('Zuletzt geklingelt'))!;
+    expect(row.querySelector<HTMLElement>('.stepper')!.hidden).toBe(true);
+    expect(row.querySelector<HTMLElement>('.app-state')!.hidden).toBe(false);
+  });
+
+  test('Details (HA-Fenster) schließen das eigene Fenster', () => {
+    const { root } = setup();
+    const dlg = root.querySelector<HTMLDialogElement>('dialog.ctl-sheet')!;
+    root.querySelector<HTMLElement>('article.folded header')!.click();
+    expect(dlg.open).toBe(true);
+    dlg.querySelector<HTMLElement>('.app-icon')!.click();
+    expect(dlg.open).toBe(false);
+  });
+});

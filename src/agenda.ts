@@ -13,6 +13,8 @@ export interface AgendaConfig {
   days?: number;
   /** Höchstens so viele Termine in der Liste (Standard 6) */
   limit?: number;
+  /** Knapp (Übersicht kompakt): ohne Tagesblatt und Zeitleiste; was heute noch kommt, steht oben in der Liste. */
+  compact?: boolean;
 }
 
 const REFRESH = 5 * 60000;
@@ -101,6 +103,7 @@ export class FlatwhiteAgendaCard extends ExtraCard<AgendaConfig> {
 
     this.n$.list = el('div', 'ag-list');
     this.n$.legend = el('div', 'ag-legend');
+    if (c.compact) card.classList.add('ag-compact');
     card.append(head, todayBox, this.n$.list, this.n$.legend);
   }
 
@@ -123,8 +126,11 @@ export class FlatwhiteAgendaCard extends ExtraCard<AgendaConfig> {
     setText(this.n$.weekday, d.weekday);
     setText(this.n$.month, d.month);
     const todays = events ? today(events, now) : [];
-    const coming = events ? upcoming(events, now, days) : [];
-    const count = coming.reduce((s, g) => s + g.events.length, 0);
+    const ahead = events ? upcoming(events, now, days) : [];
+    /* Knapp: was heute noch kommt (ganztägig, mehrtägig oder noch nicht vorbei), als „Heute“ oben in der Liste. */
+    const left = this.config.compact ? todays.filter(e => e.allDay || multiDay(e) || e.end > now) : [];
+    const coming = left.length ? [{ day, events: left }, ...ahead] : ahead;
+    const count = ahead.reduce((s, g) => s + g.events.length, 0);
     setText(this.n$.status, !events ? (this.loaded?.failed ? 'Kalender nicht erreichbar' : 'Lädt Termine …')
       : [todays.length ? `Heute ${todays.length} ${todays.length === 1 ? 'Termin' : 'Termine'}` : 'Heute frei', count ? `${count} ${count === 1 ? 'Termin' : 'Termine'} in ${days} Tagen` : ''].filter(Boolean).join(' · '));
     /* Der Chip zeigt nur, was gerade läuft (z. B. „Jetzt · Zahnarzt“ als „Läuft“). */
@@ -197,7 +203,9 @@ export class FlatwhiteAgendaCard extends ExtraCard<AgendaConfig> {
         shown++;
         const row = el('button', 'ag-row');
         row.style.setProperty('--c', this.color(e.cal));
-        const when = el('span', e.allDay ? 'ag-when word' : 'ag-when', e.allDay ? 'ganztägig' : clock(e.start));
+        /* Schon vor heute begonnen (z. B. Urlaub): „läuft“ statt der Anfangszeit von damals. */
+        const since = e.start < day;
+        const when = el('span', e.allDay || since ? 'ag-when word' : 'ag-when', since ? 'läuft' : e.allDay ? 'ganztägig' : clock(e.start));
         const text = el('span', 'ag-text');
         text.append(el('span', 'ag-sum', e.summary), el('span', 'ag-meta', [multiDay(e) ? `bis ${shortDate(e.allDay ? e.end - 86400000 : e.end)}` : !e.allDay && e.end > e.start ? `bis ${clock(e.end)}` : '', e.location || '', this.config.calendars.length > 1 ? calendarName(this.data, this.config.calendars[e.cal]) : ''].filter(Boolean).join(' · ')));
         row.append(el('span', 'ag-bar'), when, text);
@@ -211,7 +219,8 @@ export class FlatwhiteAgendaCard extends ExtraCard<AgendaConfig> {
       none.append(icon('mdi:calendar-check-outline'), el('span', '', `Keine weiteren Termine in den nächsten ${days} Tagen`));
       groups.push(none);
     }
-    if (count > shown) groups.push(el('div', 'ag-more', `+ ${count - shown} ${count - shown === 1 ? 'weiterer Termin' : 'weitere Termine'}`));
+    const total = coming.reduce((s, g) => s + g.events.length, 0);
+    if (total > shown) groups.push(el('div', 'ag-more', `+ ${total - shown} ${total - shown === 1 ? 'weiterer Termin' : 'weitere Termine'}`));
     this.n$.list.replaceChildren(...groups);
 
     const used = new Set((events || []).map(e => e.cal));

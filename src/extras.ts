@@ -713,7 +713,9 @@ export interface ControlItem {
   /** kurze zweite Zeile: erklärt, was die Taste macht (button/script/scene) */
   subtitle?: string;
 }
-export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[]; }
+export interface ControlsConfig { title?: string; icon?: string; items: (ControlItem | string)[];
+  /** Kacheln statt Liste (z. B. Schnellzugriff in der Übersicht): ganze Kachel schaltet, Auswahl öffnet die Liste des Telefons. */
+  tiles?: boolean; }
 
 type ControlRow = { item: ControlItem; row: HTMLElement; state: HTMLElement; /** Symbol-Knopf: zeigt bei Mediaplayern (z. B. Spielkonsole) das Cover */ pic?: HTMLElement; control?: HTMLButtonElement; value?: HTMLElement; down?: HTMLButtonElement; up?: HTMLButtonElement; select?: HTMLSelectElement; armed: number; timer?: ReturnType<typeof setTimeout> };
 const TOGGLE = new Set(['switch', 'input_boolean', 'light', 'fan', 'automation', 'siren', 'lock']);
@@ -743,7 +745,9 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
     const titles = el('div', 'titles');
     titles.append(el('h2', 'title', this.config.title || 'Steuerung'));
     head.append(glyph, titles);
-    const list = el('div', 'ctl-list');
+    const tiles = !!this.config.tiles;
+    if (tiles) card.lang = 'de'; /* für die Silbentrennung langer Namen */
+    const list = el('div', tiles ? 'ctl-list tiles' : 'ctl-list');
     this.rows = [];
     for (const raw of this.config.items) {
       const item: ControlItem = typeof raw === 'string' ? { entity: raw } : raw;
@@ -779,6 +783,19 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         const s = el('select', 'ctl-select');
         s.addEventListener('change', () => this.call(domain, 'select_option', { entity_id: item.entity, option: s.value }));
         r.select = s; row.append(s);
+      }
+      if (tiles) {
+        /* Kachel: die ganze Fläche schaltet bzw. löst aus; Regler bleiben eigene Knöpfe, die Auswahl liegt unsichtbar über der Kachel. */
+        row.classList.add('tile');
+        if (r.control) {
+          row.setAttribute('role', 'button'); row.tabIndex = 0;
+          ic.removeEventListener('click', details); info.removeEventListener('click', details); info.classList.remove('opens');
+          const fire = (ev: Event) => { if (ev.target === r.control) return; this.toggle(r); };
+          row.addEventListener('click', fire);
+          row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this.toggle(r); } });
+          r.control.tabIndex = -1;
+        }
+        if (r.select) { ic.removeEventListener('click', details); r.select.setAttribute('aria-label', this.label(item)); }
       }
       list.append(row);
       this.rows.push(r);
@@ -848,7 +865,7 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
       if (PRESS.has(domain) || (domain === 'siren' && r.item.action)) {
         const usable = !!e && e.state !== 'unavailable';
         const sub = r.item.subtitle || '';
-        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : domain === 'script' && e!.state === 'on' ? 'Läuft …' : sub ? sub : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' && domain !== 'siren' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : '');
+        if (!r.row.classList.contains('done')) setText(r.state, !usable ? 'Nicht verfügbar' : domain === 'script' && e!.state === 'on' ? 'Läuft …' : this.config.tiles ? 'Antippen zum Starten' : sub ? sub : valid(e!.state) && e!.state !== 'scening' && domain !== 'script' && domain !== 'siren' ? `Zuletzt ${this.reading(r.item.entity, e!.state, '')}` : '');
         r.row.classList.toggle('unavailable', !usable);
         if (r.control) (r.control as HTMLButtonElement).disabled = !live || !usable;
         continue;
@@ -882,7 +899,8 @@ export class FlatwhiteControlsCard extends ExtraCard<ControlsConfig> {
         if (r.select.dataset.key !== key) { r.select.replaceChildren(...opts.map(o => { const op = el('option', '', german(o)); op.value = o; return op; })); r.select.dataset.key = key; }
         if (e && r.select.value !== e.state) r.select.value = e.state;
         r.select.disabled = !live || !ok;
-        r.state.hidden = true;
+        /* Als Kachel steht der gewählte Wert unter dem Namen. */
+        if (this.config.tiles) { r.state.hidden = false; setText(r.state, ok ? german(e!.state) : 'Nicht verfügbar'); } else r.state.hidden = true;
       }
     }
   }

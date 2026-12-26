@@ -622,3 +622,33 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 /* Licht hinter dem Wandschalter: ruhig wie „aus“, nicht wie ein Fehler */
 .light-tile.wall-off .device-state { color: var(--muted); }
 .light-tile.wall-off .power-toggle:disabled { opacity: .55; }
+
+/* ───────── Übersicht kompakt (compact: true) ───────── */
+.bento.compact { gap: 14px; }
+@container (min-width: 681px) {
+  .bento.compact > flatwhite-weather-card, .bento.compact > flatwhite-agenda-card { grid-column: span 6; }
+}
+.bento.compact > .lights-section > .lights-grid, .bento.compact > .lights-section .lights-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+@container (max-width: 680px) { .bento.compact .lights-grid:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.bento.compact .light-tile { min-height: 118px; padding: 12px; border-radius: 22px; }
+/* Knapp: Schalter oben, darunter Name und Zustand (statt Zustand rechts neben dem Schalter). */
+.bento.compact .light-tile .tile-top { display: contents; }
+.bento.compact .light-tile .power-toggle { order: 0; margin-bottom: 8px; }
+.bento.compact .light-tile .device-name { order: 1; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+.bento.compact .light-tile .device-state { order: 2; }
+.bento.compact .light-tile > :not(.tile-top, .device-name) { order: 3; }
+.bento.compact .light-tile .power-toggle { width: 40px; height: 40px; }
+.bento.compact .light-tile .power-toggle ha-icon { --mdc-icon-size: 20px; }
+.bento.compact .light-tile .device-state { font-size: 12px; padding-top: 2px; }
+.bento.compact .light-tile .device-name { font-size: 14px; }
+.bento.compact .light-tile .brightness { padding-top: 8px; }
+.bento.compact .klima-grid { gap: 10px; }
+@container (min-width: 681px) { .bento.compact .klima-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.bento.compact .klima-tile { min-height: 0; padding: 12px 14px 13px; border-radius: 22px; }
+.bento.compact .klima-top { margin-bottom: 6px; }
+.bento.compact .klima-icon { width: 34px; height: 34px; }
+.bento.compact .klima-icon ha-icon { --mdc-icon-size: 18px; }
+.bento.compact .klima-badge { font-size: 9.5px; padding: 4px 8px; }
+.bento.compact .klima-name { font-size: 14px; }
+.bento.compact .klima-temp { font-size: 28px; padding-top: 2px; }
+.bento.compact .klima-detail { font-size: 12px; }

@@ -7,7 +7,9 @@ import { glass } from './material';
  * (so a warm day visibly sits to the right of a cold one). Forecasts come from
  * weather.get_forecasts and refresh every 30 minutes or when the entity updates.
  */
-export interface WeatherConfig { type?: string; entity: string; name?: string; }
+export interface WeatherConfig { type?: string; entity: string; name?: string;
+  /** Knapp (Übersicht kompakt): jetzt links, die nächsten Tage als schmale Spalten, ohne Stundenleiste. */
+  compact?: boolean; }
 
 interface Forecast { datetime: string; condition?: string; temperature?: number; templow?: number; precipitation?: number; wind_speed?: number; }
 
@@ -122,7 +124,7 @@ export class FlatwhiteWeatherCard extends HTMLElement {
     if (this.nodes.card || !this.config.entity) return;
     const style = el('style');
     style.textContent = css + glass;
-    const card = el('article', 'weather light');
+    const card = el('article', this.config.compact ? 'weather light compact' : 'weather light');
     this.nodes.card = card;
 
     const now = el('button', 'now');

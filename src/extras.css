@@ -547,3 +547,27 @@ button.bal-cv:active { transform: scale(.97); }
 }
 /* Standbild aus dem letzten selbst geöffneten Live-Bild: etwas gedämpft, damit es nicht wie ein aktuelles Bild wirkt. */
 .snapshot.from-live img { filter: saturate(.75) brightness(.9); }
+
+/* ───────── Steuerung als Kacheln (tiles: true, z. B. Schnellzugriff) ───────── */
+.ctl-list.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container (min-width: 700px) { .ctl-list.tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ctl.tile {
+  position: relative; gap: 9px; min-height: 62px; padding: 9px 10px 9px 9px; border-radius: 18px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .2s ease, box-shadow .2s ease, transform .12s ease;
+}
+.ctl.tile:active { transform: scale(.97); }
+.ctl.tile .app-icon { width: 34px; height: 34px; flex: none; pointer-events: none; }
+.ctl.tile .app-info { flex: 1; min-width: 0; }
+.ctl.tile .app-name { font-size: 13.5px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; hyphens: auto; -webkit-hyphens: auto; }
+.ctl.tile .app-state { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Schalter und Los-Knopf bleiben für Tastatur und Vorlesen, sichtbar ist die Kachel selbst. */
+.ctl.tile > .switch, .ctl.tile > .ctl-press { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.ctl.tile > .ctl-select { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; opacity: 0; cursor: pointer; }
+.ctl.tile.on { background: linear-gradient(180deg, color-mix(in srgb, var(--active) 26%, transparent), color-mix(in srgb, var(--active) 10%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--active) 45%, transparent); }
+.ctl.tile.on .app-state { color: var(--active); }
+.ctl.tile.done { box-shadow: inset 0 0 0 2px var(--ok); }
+.ctl.tile:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+
+/* ───────── Termine knapp (compact) ───────── */
+.ag-compact .ag-today, .ag-compact .ag-legend { display: none; }
+.ag-compact .ag-list { gap: 8px; }

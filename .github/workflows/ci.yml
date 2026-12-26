@@ -1,0 +1,34 @@
+name: Prüfen
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Abhängigkeiten
+        run: bun install --frozen-lockfile
+      - name: Typprüfung
+        run: bun run check
+      - name: Tests
+        run: bun run test
+      - name: Build
+        run: bun run build
+      - name: dist ist aktuell
+        run: |
+          if ! git diff --quiet -- dist; then
+            echo "::error::dist/flatwhite-de.js passt nicht zum Quellcode. Bitte 'bun run build' ausführen und dist mit committen."
+            git diff --stat -- dist
+            exit 1
+          fi

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, describe, expect, setSystemTime, test } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
@@ -76,6 +76,8 @@ describe('Systemstatus: Rechnung', () => {
 
 describe('Systemstatus: Karte', () => {
   test('zeigt Kacheln, Hinweise und Batterien; Klick öffnet die Details', async () => {
+    /* Die Testdaten hängen an NOW; ohne feste Uhr wäre das Backup nach ein paar Tagen „zu alt“ und der Test fiele je nach Datum. */
+    setSystemTime(new Date(NOW));
     const { FlatwhiteHealthCard } = await import('../src/health');
     if (!customElements.get('flatwhite-health-card')) customElements.define('flatwhite-health-card', FlatwhiteHealthCard);
     const card = document.createElement('flatwhite-health-card') as InstanceType<typeof FlatwhiteHealthCard>;
@@ -95,6 +97,7 @@ describe('Systemstatus: Karte', () => {
     expect(opened).toBe('switch.plug_a');
     expect(root.querySelectorAll('.hl-bat').length).toBe(4);
     card.remove();
+    setSystemTime();
   });
   test('alles gut: grüner Zustand und kurzer Satz', async () => {
     const { FlatwhiteHealthCard } = await import('../src/health');

@@ -52,6 +52,18 @@ function tempColor(t: number) {
 
 function isNight(when: Date) { const h = when.getHours(); return h < 7 || h >= 19; }
 
+/** Local calendar day as a sortable number. */
+const dayKey = (t: Date) => t.getFullYear() * 10000 + t.getMonth() * 100 + t.getDate();
+/** Forecast days from today on: right after midnight the provider can still list yesterday first. */
+export function daysAhead<T extends { datetime?: string }>(daily: T[], now = new Date()): T[] {
+  const today = dayKey(now);
+  const ahead = daily.filter((d) => !d.datetime || dayKey(new Date(d.datetime)) >= today);
+  return ahead.length ? ahead : daily;
+}
+export function isToday(datetime: string | undefined, now = new Date()) {
+  return !!datetime && dayKey(new Date(datetime)) === dayKey(now);
+}
+
 export class FlatwhiteWeatherCard extends HTMLElement {
   private root = this.attachShadow({ mode: 'open' });
   private config: WeatherConfig = { entity: '' };
@@ -182,7 +194,7 @@ export class FlatwhiteWeatherCard extends HTMLElement {
     setStyleProp(n.glyph, '--tint', lk.tint);
     setText(n.temp, Number.isFinite(Number(a.temperature)) ? `${Math.round(Number(a.temperature))}°` : '–');
     setText(n.cond, WORDS[cond] ?? cond.replace(/-/g, ' '));
-    const today = this.daily[0];
+    const today = daysAhead(this.daily, now)[0];
     setText(n.range, today ? `H ${Math.round(today.temperature ?? 0)}°  L ${Math.round(today.templow ?? 0)}°` : '');
 
     // Wind (arrow points where the wind blows to), humidity, UV. Rebuilt only when one of them changes.
@@ -223,7 +235,8 @@ export class FlatwhiteWeatherCard extends HTMLElement {
     if (hoursChanged) this.updateHourEdges();
 
     // Days: one shared min..max scale across the week.
-    const days = this.daily.slice(0, 6);
+    /* Past days are skipped and only today's row is called „Heute“ (see daysAhead). */
+    const days = daysAhead(this.daily).slice(0, 6);
     const lo = Math.min(...days.map((d) => d.templow ?? d.temperature ?? 0));
     const hi = Math.max(...days.map((d) => d.temperature ?? 0));
     const span = Math.max(1, hi - lo);
@@ -244,11 +257,12 @@ export class FlatwhiteWeatherCard extends HTMLElement {
       fill.style.right = `${100 - ((high - lo) / span) * 100}%`;
       fill.style.background = `linear-gradient(90deg, ${tempColor(low)}, ${tempColor(high)})`;
       bar.append(fill);
-      if (i === 0 && Number.isFinite(current)) {
+      const todayRow = isToday(d.datetime);
+      if (todayRow && Number.isFinite(current)) {
         bar.append(el('span', 'dot'));
       }
       const rain = (d.precipitation ?? 0) >= 0.5 ? `${Math.round(d.precipitation ?? 0)} mm` : '';
-      row.append(el('span', 'dname', i === 0 ? 'Heute' : dayFmt.format(new Date(d.datetime))), g, el('span', 'drain', rain), el('span', 'dlow', `${Math.round(low)}°`), bar, el('span', 'dhigh', `${Math.round(high)}°`));
+      row.append(el('span', 'dname', todayRow ? 'Heute' : dayFmt.format(new Date(d.datetime))), g, el('span', 'drain', rain), el('span', 'dlow', `${Math.round(low)}°`), bar, el('span', 'dhigh', `${Math.round(high)}°`));
       return row;
     }));
     const dot = n.days.querySelector<HTMLElement>('.dot');

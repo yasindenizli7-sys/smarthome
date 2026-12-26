@@ -1097,7 +1097,7 @@ h2 { letter-spacing: -.022em; }
 /* Live strip and dock. */
 .ONYX .activity { background: linear-gradient(180deg, rgba(27, 29, 35, .8), rgba(13, 14, 18, .86)); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .2), 0 14px 30px -14px rgba(0, 0, 0, .8); }
 .ONYX .activity-icon { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 0 20px -6px var(--tone); }
-.ONYX .dock { background: rgba(12, 13, 16, .82); }
+.ONYX .dock { background: linear-gradient(180deg, rgba(255, 255, 255, .03) 0%, transparent 34%), rgba(12, 13, 16, .9); box-shadow: inset 0 0 0 1px var(--hair), inset 0 1px 0 rgba(255, 255, 255, .06), 0 1px 1px rgba(0, 0, 0, .5), 0 18px 36px -18px rgba(0, 0, 0, .8), 0 40px 80px -40px rgba(0, 0, 0, .9); }
 .ONYX .dock > .dock-pill { background: linear-gradient(180deg, rgba(231, 200, 139, .2), rgba(231, 200, 139, .07)); box-shadow: inset 0 0 0 1px rgba(231, 200, 139, .5), 0 0 22px -6px rgba(231, 200, 139, .55); }
 .ONYX .nav-item { font-weight: 550; letter-spacing: .01em; color: rgba(243, 239, 231, .78); }
 .ONYX .nav-item.active { color: var(--gold-hi); }
@@ -2221,6 +2221,10 @@ main > :has(+ .dock) { margin-bottom: 30px; }
 /* The dock floats over scrolling content: denser frost so cards passing underneath don't show as dark patches behind the names. */
 .dock { background: var(--glass-strong); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%); }
 .dock::-webkit-scrollbar { display: none; }
+/* The dock scrolls sideways: absolutely placed layers inside a scroller move with its content, so the glass rim and sheen
+ * slid along and showed their rounded end as a stray arc mid-dock. Rim and sheen are painted on the dock itself instead. */
+.dock::before, .dock::after { display: none; }
+.dock { background: linear-gradient(180deg, var(--sheen) 0%, transparent 34%), var(--glass-strong); box-shadow: inset 0 0 0 1px var(--rim-low), inset 0 1px 0 var(--rim-soft), inset 0 0 22px var(--thick), calc(var(--sx, 0) * 4px) calc(var(--sy, 1) * 4px + 3px) 8px -2px var(--contact), calc(var(--sx, 0) * 30px) calc(var(--sy, 1) * 30px + 26px) 60px -16px var(--drop); }
 .nav-item {
   -webkit-appearance: none; appearance: none; box-shadow: none; -webkit-tap-highlight-color: transparent;
   flex-shrink: 0; border: 0; background: transparent; color: var(--fg); min-height: 44px; padding: 0 18px;

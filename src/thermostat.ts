@@ -90,7 +90,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 let gradients = 0;
 
 interface Hero {
-  config: Climate; element: HTMLElement; dial: HTMLElement; ring: SVGSVGElement; ticks: SVGGElement; fill: SVGPathElement; now: SVGCircleElement; knob: SVGGElement;
+  config: Climate; element: HTMLElement; dial: HTMLElement; ring: SVGSVGElement; ticks: SVGGElement; fill: SVGPathElement; now: SVGCircleElement; knob: SVGGElement; grip: HTMLElement;
   mode: HTMLElement; target: HTMLElement; nowText: HTMLElement; down: HTMLButtonElement; up: HTMLButtonElement;
   status: HTMLElement; modes: HTMLElement; boost: HTMLButtonElement; hint: HTMLElement; note: HTMLElement;
   goal?: {row: HTMLElement; value: HTMLElement; down: HTMLButtonElement; up: HTMLButtonElement; pending?: number; timer?: ReturnType<typeof setTimeout>};
@@ -140,7 +140,10 @@ export class RoomThermostat {
     center.append(mode, target, nowText);
     const down = button('Ziel senken', 'mdi:minus', () => this.controls.nudge(entity, 'temperature', -1), 'thermo-step down');
     const up = button('Ziel erhöhen', 'mdi:plus', () => this.controls.nudge(entity, 'temperature', 1), 'thermo-step up');
-    dial.append(ring, center, down, up);
+    // Griff über dem Knopf: nur hier lässt sich am Finger ziehen, der Rest des Reglers lässt die Seite scrollen.
+    const grip = el('span', 'thermo-grip');
+    grip.setAttribute('aria-hidden', 'true');
+    dial.append(ring, grip, center, down, up);
     dial.tabIndex = 0;
     dial.setAttribute('role', 'slider');
     dial.setAttribute('aria-label', `${config.name} Zieltemperatur`);
@@ -190,7 +193,7 @@ export class RoomThermostat {
     card.append(dial, side);
     this.element.append(card);
 
-    const hero: Hero = {config, element: card, dial, ring, ticks, fill, now, knob, mode, target, nowText, down, up, status, modes, boost, hint, note, goal, range: {min: 5, max: 30, step: 0.5}};
+    const hero: Hero = {config, element: card, dial, ring, ticks, fill, now, knob, grip, mode, target, nowText, down, up, status, modes, boost, hint, note, goal, range: {min: 5, max: 30, step: 0.5}};
     this.bindDrag(hero);
     return hero;
   }
@@ -219,7 +222,12 @@ export class RoomThermostat {
     g.up.disabled = !ok || (v !== undefined && v >= Number(e!.attributes.max ?? Infinity));
   }
 
-  /** Ziehen am Ring: Vorschau beim Ziehen, gesendet beim Loslassen. */
+  /**
+   * Ziehen am Ring: Vorschau beim Ziehen, gesendet nur beim Loslassen.
+   * Mit dem Finger nur am Knopf (sonst würde ein Wisch beim Scrollen die Heizung verstellen),
+   * mit der Maus überall auf dem Ring. Ein Tippen ohne Bewegung und ein abgebrochener Wisch
+   * (pointercancel, z. B. weil der Browser doch scrollt) senden nichts.
+   */
   private bindDrag(h: Hero) {
     const at = (e: PointerEvent) => {
       const r = h.ring.getBoundingClientRect();
@@ -227,32 +235,51 @@ export class RoomThermostat {
       return {dx, dy, d: Math.hypot(dx, dy)};
     };
     const value = (dx: number, dy: number) => snapTarget(h.range.min + fractionAt(dx, dy) * (h.range.max - h.range.min), h.range.min, h.range.max, h.range.step);
-    h.ring.addEventListener('pointerdown', e => {
-      const p = at(e);
-      if (p.d < 56 || p.d > 104 || h.down.disabled) return;
+    const shownTarget = () => { const t = this.controls.target(h.config.entity); return t && 'temperature' in t ? t.temperature : undefined; };
+    let press: {id: number; x: number; y: number; from: number | undefined; moved: boolean; target: Element} | undefined;
+    const begin = (e: PointerEvent, target: Element, jump: boolean) => {
+      if (h.down.disabled && h.up.disabled) return;
+      const from = shownTarget();
+      if (from === undefined) return;
       e.preventDefault();
-      h.ring.setPointerCapture(e.pointerId);
-      h.drag = value(p.dx, p.dy);
+      try { target.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
+      press = {id: e.pointerId, x: e.clientX, y: e.clientY, from, moved: jump, target};
+      if (jump) { const p = at(e); h.drag = value(p.dx, p.dy); } else h.drag = from;
       h.element.classList.add('dragging');
       this.paint(h);
+    };
+    // Finger, Stift und Maus am Knopf
+    h.grip.addEventListener('pointerdown', e => { e.stopPropagation(); begin(e, h.grip, false); });
+    // Maus auf dem Ring: Klick setzt dorthin (wie bisher am Desktop)
+    h.ring.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse') return;
+      const p = at(e);
+      if (p.d < 56 || p.d > 104) return;
+      begin(e, h.ring, true);
     });
-    h.ring.addEventListener('pointermove', e => {
-      if (h.drag === undefined) return;
+    const move = (e: PointerEvent) => {
+      if (!press || e.pointerId !== press.id || h.drag === undefined) return;
+      if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+      press.moved = true;
       const p = at(e);
       const v = value(p.dx, p.dy);
       if (v !== h.drag) { h.drag = v; this.paint(h); }
-    });
-    const end = () => {
-      if (h.drag === undefined) return;
-      const v = h.drag;
+    };
+    const finish = (commit: boolean) => {
+      const p = press, v = h.drag;
+      press = undefined;
+      if (v === undefined) return;
       h.drag = undefined;
       h.element.classList.remove('dragging');
-      this.controls.set(h.config.entity, v);
+      if (commit && p?.moved && v !== p.from) this.controls.set(h.config.entity, v);
       this.paint(h);
     };
-    h.ring.addEventListener('pointerup', end);
-    h.ring.addEventListener('pointercancel', end);
-    h.ring.addEventListener('lostpointercapture', end);
+    for (const t of [h.grip, h.ring] as Element[]) {
+      t.addEventListener('pointermove', e => move(e as PointerEvent));
+      t.addEventListener('pointerup', e => { if (press && (e as PointerEvent).pointerId === press.id) finish(true); });
+      t.addEventListener('pointercancel', e => { if (press && (e as PointerEvent).pointerId === press.id) finish(false); });
+      t.addEventListener('lostpointercapture', e => { if (press && (e as PointerEvent).pointerId === press.id && press.target === t) finish(false); });
+    }
   }
 
   set data(hass: Hass) { this.hass = hass; for (const h of this.heroes) this.paint(h); }
@@ -287,6 +314,8 @@ export class RoomThermostat {
     const kp = dialPoint(f, 80);
     setAttr(h.knob, 'transform', `translate(${kp.x.toFixed(2)} ${kp.y.toFixed(2)})`);
     h.knob.style.display = off || shown === undefined ? 'none' : '';
+    h.grip.style.left = `${(kp.x / 2).toFixed(2)}%`; h.grip.style.top = `${(kp.y / 2).toFixed(2)}%`;
+    h.grip.style.display = h.knob.style.display;
     if (current !== undefined) { const np = dialPoint(dialFraction(current, min, max), 80); setAttr(h.now, 'cx', np.x.toFixed(2)); setAttr(h.now, 'cy', np.y.toFixed(2)); }
     h.now.style.display = current === undefined ? 'none' : '';
     setText(h.mode, !online ? 'Nicht erreichbar' : off ? 'Ausgeschaltet' : h.drag !== undefined ? 'Neues Ziel' : 'Ziel');

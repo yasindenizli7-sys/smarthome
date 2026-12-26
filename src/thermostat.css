@@ -5,10 +5,14 @@
   border-radius: 34px; padding: 26px 34px 26px 26px; min-width: 0;
   display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); align-items: center; gap: 36px;
 }
-.thermo-dial { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1; justify-self: center; touch-action: none; border-radius: 50%; container-type: inline-size; -webkit-user-select: none; user-select: none; }
+.thermo-dial { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1; justify-self: center; touch-action: pan-y; border-radius: 50%; container-type: inline-size; -webkit-user-select: none; user-select: none; }
 .thermo-dial:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .thermo-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; cursor: grab; }
 .thermo.dragging .thermo-ring { cursor: grabbing; }
+/* Griff: Finger nur am Knopf; groß genug zum Treffen (44 px), sperrt hier das Scrollen */
+.thermo-grip { position: absolute; width: 17%; min-width: 44px; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); touch-action: none; cursor: grab; z-index: 1; -webkit-tap-highlight-color: transparent; }
+.thermo.dragging .thermo-grip { cursor: grabbing; }
+.thermo.off .thermo-grip, .thermo.unavailable .thermo-grip { display: none; }
 .thermo.off .thermo-ring, .thermo.unavailable .thermo-ring { cursor: default; }
 .thermo-track { fill: none; stroke: var(--track); stroke-width: 9; stroke-linecap: round; }
 .thermo-fill { fill: none; stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--glow)); }
